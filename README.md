@@ -1,4 +1,4 @@
-# DSAT City 3D
+# DSAT GAME (DSAT City 3D)
 
 An original open-world 3D browser game. Play as Daniyal, Jarvis and Yarwish: story missions, a bank heist, cars, planes, an airport, desi streets, super powers and cheat codes.
 
