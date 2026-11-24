@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07090d">
+  <title>DSAT City — Los Azules</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="city" aria-label="Game world"></canvas>
+
+  <div id="hud" hidden>
+    <section class="mission-card" id="missionCard" hidden>
+      <div class="m-kicker" id="missionKicker">MISSION</div>
+      <h2 id="missionTitle">—</h2>
+      <p id="missionText">—</p>
+      <div class="m-timer" id="missionTimer" hidden>0:00</div>
+    </section>
+
+    <section class="stats">
+      <div class="clock" id="clock">18:00</div>
+      <div class="money" id="money">$0</div>
+      <div class="wanted" id="wanted"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
+      <div class="weapon"><span class="gun-ico"></span><span id="weaponName">PISTOL</span></div>
+      <div class="cheat-timers" id="cheatTimers"></div>
+    </section>
+
+    <section class="map-wrap">
+      <div class="char-badge" id="charBadge"><span class="av" id="charAv">D</span><span><b id="charName">DANIYAL</b><small id="charRole">THE HUSTLER</small></span></div>
+      <canvas id="minimap" width="220" height="220"></canvas>
+      <div class="bars">
+        <div class="bar health"><i id="healthBar"></i></div>
+        <div class="bar car"><i id="carBar"></i></div>
+      </div>
+    </section>
+
+    <section class="speedo" id="speedo" hidden>
+      <div class="veh" id="vehicleName">VORTEX GT</div>
+      <div class="spd"><b id="speed">0</b><span>KM/H</span></div>
+      <div class="radio" id="radioName">♪ DSAT FM</div>
+      <div class="boost" id="boostWrap"><span>BOOST · Shift</span><div class="bar"><i id="boostBar"></i></div></div>
+      <div class="car-guns" id="carGunsHint" hidden>Click = machine guns · Right-click/G = rockets</div>
+    </section>
+
+    <div id="crosshair"></div>
+    <div id="prompt" hidden></div>
+    <div id="subtitle" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="banner" hidden><div class="b-title" id="bannerTitle">MISSION PASSED</div><div class="b-sub" id="bannerSub"></div></div>
+    <div id="damageFlash"></div>
+    <div id="mouseHint" hidden>Cursor free · press <kbd>Alt</kbd> or click the game to lock the mouse again</div>
+    <div id="speedFx"></div>
+    <section id="phone" hidden>
+      <div class="ph-top"><b>DSAT PHONE</b><span id="phoneCash">$0</span><button id="phoneClose" type="button">✕</button></div>
+      <div class="ph-list" id="phoneList"></div>
+      <div class="ph-foot">U / Esc to close</div>
+    </section>
+    <div id="lowHpVignette"></div>
+    <div id="hitFlash"></div>
+    <div id="topHp"><span class="hp-ico">❤</span><div class="hp-track"><i id="topHpFill"></i></div><b id="topHpNum">100</b></div>
+    <section class="mission-card mode-card" id="modeCard" hidden><div class="m-kicker">GAME MODE</div><h2 id="modeTitle">—</h2><p id="modeText">—</p><div class="m-timer" id="modeTimer">0:00</div></section>
+    <div id="vcBar" hidden>
+      <button id="vcMic" type="button"><span>🎤</span><b>MIC OFF</b><small>V</small></button>
+      <button id="vcSpk" type="button" class="on"><span>🔊</span><b>SPEAKER ON</b><small>K</small></button>
+    </div>
+    <div id="carCtl" hidden>
+      <div class="cc-left">
+        <button id="ccLeft" type="button" class="cc-btn">◀</button><button id="ccRight" type="button" class="cc-btn">▶</button>
+        <div id="ccWheel"><div class="spoke"></div><div class="spoke s2"></div><div class="hub">DSAT</div></div>
+      </div>
+      <div class="cc-right">
+        <button id="ccExit" type="button" class="cc-small">EXIT</button>
+        <button id="ccHb" type="button" class="cc-small">HANDBRAKE</button>
+        <button id="ccBoost" type="button" class="cc-boost">BOOST</button>
+        <div class="cc-pedals"><button id="ccBrake" type="button" class="cc-pedal brake">BRAKE</button><button id="ccGas" type="button" class="cc-pedal gas">GAS</button></div>
+      </div>
+    </div>
+    <div id="weaponWheel" hidden><div class="ww-ring" id="wwRing"></div><div class="ww-center"><b id="wwName">PISTOL</b><small id="wwAmmo"></small></div></div>
+    <div id="buildHint" hidden><b>BUILD MODE</b> · item: <span id="buildItem">Sofa</span><br><kbd>Scroll</kbd> change item · <kbd>R</kbd> rotate · <kbd>Click</kbd> place · <kbd>X</kbd> delete · <kbd>B</kbd> done</div>
+
+    <div id="switchWheel" hidden>
+      <div class="sw" data-k="daniyal"><span class="av av-d">D</span><b>DANIYAL</b><small>1</small></div>
+      <div class="sw" data-k="jarvis"><span class="av av-j">J</span><b>JARVIS</b><small>2</small></div>
+      <div class="sw" data-k="yarwish"><span class="av av-y">Y</span><b>YARWISH</b><small>3</small></div>
+    </div>
+
+    <div class="keys-hint">
+      <span><kbd>WASD</kbd> move/drive</span><span><kbd>E</kbd> car</span><span><kbd>Click</kbd> shoot</span>
+      <span><kbd>Shift</kbd> run / car boost</span><span><kbd>Space</kbd> jump/handbrake</span><span><kbd>Tab</kbd>/<kbd>1-3</kbd> switch</span><span><kbd>Q</kbd> weapons</span><span><kbd>F</kbd> cheats</span><span><kbd>T</kbd> talk</span><span><kbd>X</kbd> holster</span><span><kbd>O</kbd> modes</span><span><kbd>U</kbd> phone</span><span><kbd>M</kbd> map</span><span><kbd>J</kbd> online</span><span><kbd>B</kbd> build (indoors)</span>
+    </div>
+  </div>
+
+  <canvas id="bigMap" hidden></canvas>
+
+  <section id="cheatPanel" hidden>
+    <div class="cheat-box">
+      <div class="cheat-head"><h2>CHEAT CODES</h2><button id="cheatClose" type="button">✕</button></div>
+      <div class="cheat-input"><input id="cheatInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type a code or number, press Enter"><button id="cheatGo" type="button">ACTIVATE</button></div>
+      <div class="cheat-msg" id="cheatMsg"></div>
+      <div class="cheat-list" id="cheatList"></div>
+    </div>
+  </section>
+
+  <section id="setPanel" hidden>
+    <div class="cheat-box set-box">
+      <div class="cheat-head"><h2>SETTINGS</h2><button id="setClose" type="button">✕</button></div>
+      <div class="set-row"><span>Car controls</span><div class="seg"><button data-set="ctl" data-val="keyboard">Keyboard</button><button data-set="ctl" data-val="buttons">Buttons</button><button data-set="ctl" data-val="wheel">Steering wheel</button></div></div>
+      <div class="set-row"><span>Graphics</span><div class="seg"><button data-set="gfx" data-val="auto">Auto</button><button data-set="gfx" data-val="low">Low</button><button data-set="gfx" data-val="high">High</button></div></div>
+      <div class="set-row"><span>Sports car</span><div class="seg"><button data-set="cars" data-val="real">Realistic</button><button data-set="cars" data-val="simple">Simple (faster)</button></div></div>
+      <div class="set-row"><span>People</span><div class="seg"><button data-set="people" data-val="real">Realistic</button><button data-set="people" data-val="simple">Simple (faster)</button></div></div>
+      <div class="set-row"><span>Camera distance</span><div class="seg"><button data-set="cam" data-val="2">Close</button><button data-set="cam" data-val="0">Normal</button><button data-set="cam" data-val="1">Far</button></div></div>
+      <div class="set-row"><span>Car radio</span><div class="seg"><button data-set="music" data-val="true">On</button><button data-set="music" data-val="false">Off</button></div></div>
+      <div class="set-row"><span>Mouse sensitivity <b id="setSensV"></b></span><input id="setSens" type="range" min="0.3" max="2.5" step="0.1"></div>
+      <div class="set-row"><span>Volume <b id="setVolV"></b></span><input id="setVol" type="range" min="0" max="1" step="0.05"></div>
+      <p class="mp-note">Buttons / Steering wheel show on-screen GAS, BRAKE, BOOST and steering while you drive (works with mouse or touch). Keyboard always works too.</p>
+    </div>
+  </section>
+
+  <section id="modePanel" hidden>
+    <div class="cheat-box">
+      <div class="cheat-head"><h2>GAME MODES</h2><button id="modeClose" type="button">✕</button></div>
+      <div class="mode-list" id="modeList"></div>
+    </div>
+  </section>
+
+  <section id="mpPanel" hidden>
+    <div class="cheat-box mp-box">
+      <div class="cheat-head"><h2>PLAY WITH FRIENDS</h2><button id="mpClose" type="button">✕</button></div>
+      <p class="mp-note">Everyone needs this same game folder and an internet connection. One player creates a room and shares the 6-digit code; friends enter the code and press Join. Up to 4 players.</p>
+      <label class="mp-lbl">Your name <input id="mpName" type="text" maxlength="16" autocomplete="off"></label>
+      <div class="mp-grid">
+        <div class="mp-card"><b>CREATE ROOM</b><button id="mpHostBtn" type="button">🏠 CREATE ROOM</button><div class="mp-code"><span id="mpCode">—</span><button id="mpCopy" type="button" title="Copy">📋</button></div></div>
+        <div class="mp-card"><b>JOIN A FRIEND</b><input id="mpJoinCode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit room code"><button id="mpJoinBtn" type="button">🎮 JOIN</button></div>
+      </div>
+      <div class="cheat-msg" id="mpStatus">You are offline.</div>
+      <div class="mp-players" id="mpPlayers"></div>
+      <button id="mpLeave" class="ghost" type="button" hidden>LEAVE ROOM</button>
+      <p class="mp-note">In game: <kbd>V</kbd> mic on/off · <kbd>K</kbd> speaker on/off · <kbd>Enter</kbd> text chat · <kbd>J</kbd> this menu. Friends show on the map as ★.</p>
+    </div>
+  </section>
+
+  <div id="mpBadge" hidden></div>
+  <div id="mpChatLog" hidden></div>
+  <div id="mpChatBox" hidden><input id="mpChatIn" type="text" maxlength="160" autocomplete="off" placeholder="Message your friends… (Enter to send)"></div>
+
+  <section id="shopPanel" hidden>
+    <div class="cheat-box">
+      <div class="cheat-head"><h2 id="shopTitle">SHOP</h2><button id="shopClose" type="button">✕</button></div>
+      <div class="cheat-msg" id="shopMoney"></div>
+      <div class="cheat-list" id="shopList"></div>
+    </div>
+  </section>
+
+  <section id="talkPanel" hidden>
+    <div class="talk-box">
+      <div class="cheat-head"><h2>TALK · <span id="talkName">—</span></h2><button id="talkClose" type="button">✕</button></div>
+      <div class="talk-log" id="talkLog"></div>
+      <div class="talk-hint" id="talkHint"></div>
+      <div class="talk-btns"><button id="talkMic" type="button">🎤 MIC</button><button id="talkSpk" type="button">🔊 SPEAKER ON</button></div>
+      <div class="cheat-input"><input id="talkInput" type="text" autocomplete="off" placeholder="Type in Urdu or Roman Urdu… (Enter)"><button id="talkGo" type="button">SEND</button></div>
+    </div>
+  </section>
+
+  <section id="startScreen">
+    <div class="start-panel">
+      <div class="logo"><span>DSAT</span> CITY</div>
+      <div class="tag">LOS AZULES · OPEN WORLD</div>
+      <p class="pitch">Three lives. One city. Pick who you play first — switch any time.</p>
+      <div class="char-list">
+        <button class="char selected" data-k="daniyal"><span class="av av-d">D</span><span><b>DANIYAL</b><small>The Hustler · street racer</small></span></button>
+        <button class="char" data-k="jarvis"><span class="av av-j">J</span><span><b>JARVIS</b><small>The Strategist · fixer</small></span></button>
+        <button class="char" data-k="yarwish"><span class="av av-y">Y</span><span><b>YARWISH</b><small>The Family Man · Amenda's husband</small></span></button>
+      </div>
+      <div class="quality"><label><input type="checkbox" id="lowGfx"> Low graphics (for slow PCs)</label></div>
+      <button id="playButton">ENTER THE CITY →</button>
+      <button id="mpOpenStart" class="ghost" type="button">🌐 PLAY ONLINE WITH FRIENDS</button>
+      <button id="setBtnStart" class="ghost start-ghost" type="button">⚙ SETTINGS</button>
+      <p class="credits">3D models: "Car Concept" by Eric Chadwick, Darmstadt Graphics Group (CC BY 4.0) · people from the three.js examples (Mixamo, Ready Player Me)</p>
+      <div class="loading" id="loading">Building city…</div>
+    </div>
+  </section>
+
+  <section id="pauseMenu" hidden>
+    <div class="pause-panel">
+      <h2>PAUSED</h2>
+      <button id="resumeBtn">RESUME</button>
+      <button id="gfxBtn">GRAPHICS: HIGH</button>
+      <button id="soundBtn">SOUND: ON</button>
+      <button id="mpPauseBtn">🌐 INVITE FRIENDS</button>
+      <button id="modeBtnPause">🏁 GAME MODES</button>
+      <button id="setBtnPause">⚙ SETTINGS</button>
+      <button id="resetBtn" class="ghost">RESET SAVE</button>
+      <div class="ctrl-list">
+        <div><kbd>W A S D</kbd> walk / drive</div>
+        <div><kbd>Mouse</kbd> look around</div>
+        <div><kbd>Shift</kbd> run · in car: BOOSTER (nitro) · <kbd>CapsLock</kbd> auto-run</div>
+        <div>Map: <b>S</b> showroom · <b>R</b> repair · <b>M</b> modify · <b>+</b> hospital · <b>P</b> police · click the big map to set a GPS route</div>
+        <div><kbd>Space</kbd> jump · handbrake drift</div>
+        <div><kbd>E</kbd> enter / exit / steal car</div>
+        <div><kbd>Left click</kbd> shoot · <kbd>Right click</kbd> aim / sniper zoom</div>
+        <div><kbd>Q</kbd> (hold) weapon wheel · <kbd>Scroll</kbd> next weapon</div>
+        <div><kbd>F</kbd> cheat codes list</div>
+        <div><kbd>T</kbd> talk to the person in front · <kbd>X</kbd> put weapon away · <kbd>O</kbd> game modes</div>
+        <div><kbd>U</kbd> phone: taxi, car delivery, mechanic, bribe, helicopter · helicopter: <kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>W/S</kbd> tilt, <kbd>A/D</kbd> turn</div>
+        <div><kbd>V</kbd> voice mic on/off · <kbd>K</kbd> speaker on/off (online)</div>
+        <div><kbd>E</kbd> at a green door: enter house · <kbd>B</kbd> build furniture</div>
+        <div><kbd>H</kbd> horn · <kbd>R</kbd> radio</div>
+        <div><kbd>1 2 3</kbd> / <kbd>Tab</kbd> switch character</div>
+        <div><kbd>M</kbd> full map · <kbd>C</kbd> camera distance · <kbd>Alt</kbd> free / lock mouse cursor</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="touch" id="touch" hidden>
+    <div class="pad">
+      <button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button>
+    </div>
+    <div class="acts">
+      <button data-key="KeyE">E</button><button data-key="Fire">FIRE</button><button data-key="Space">JUMP</button><button data-key="ShiftLeft">RUN</button>
+    </div>
+  </div>
+
+  <div id="loadError" hidden>3D engine load nahi hua. "lib/three.min.js" file check karein ya internet on karein.</div>
+
+  <script src="lib/three.min.js"></script>
+  <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>')</script>
+  <script src="lib/three-addons.js"></script>
+  <script src="lib/peerjs.min.js"></script>
+  <script>window.Peer || document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script>
+  <script src="lib/human-model.js"></script>
+  <script src="lib/people.js"></script>
+  <script src="lib/car-model.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
