@@ -191,7 +191,7 @@ window.DSAT_GFX = { install(ctx) {
       stats.parts += g.children.length; scene.add(g);
     }
     ctx.lampSpots.forEach((l, i) => {                                            // street props in the kerb strip beside the lamps
-      const k = i % 5; if (k === 4) return; const tx = -l.nz, tz = l.nx, x = l.x + tx * 2.1, z = l.z + tz * 2.1, ry = Math.atan2(l.nx, l.nz), g = new T.Group(); g.position.set(x, 0.3, z); g.rotation.y = ry;
+      const k = i % 5; if (k === 4 || l.town) return; const tx = -l.nz, tz = l.nx, x = l.x + tx * 2.1, z = l.z + tz * 2.1, ry = Math.atan2(l.nx, l.nz), g = new T.Group(); g.position.set(x, 0.3, z); g.rotation.y = ry;
       if (k === 0) { part(g, cyl, red, 0, 0.32, 0, 0.14, 0.64, 0.14, 0, true); part(g, ball, red, 0, 0.66, 0, 0.16, 0.14, 0.16); const a = part(g, cyl, steel, 0, 0.42, 0, 0.07, 0.42, 0.07); a.rotation.z = Math.PI / 2; part(g, cyl, dark, 0, 0.03, 0, 0.2, 0.06, 0.2); }
       else if (k === 1) { part(g, cyl, dark, 0, 0.45, 0, 0.27, 0.9, 0.27, 0, true); part(g, cyl, steel, 0, 0.93, 0, 0.3, 0.07, 0.3); }
       else if (k === 2) { for (let s = 0; s < 3; s++) part(g, cube, woodM, 0, 0.46, -0.16 + s * 0.16, 1.7, 0.05, 0.13, 0, true); for (let s = 0; s < 2; s++) part(g, cube, woodM, 0, 0.68 + s * 0.2, 0.27, 1.7, 0.14, 0.05); for (const s of [-0.7, 0.7]) { part(g, cube, dark, s, 0.23, 0, 0.07, 0.46, 0.42); part(g, cube, dark, s, 0.68, 0.31, 0.06, 0.5, 0.05); } }
