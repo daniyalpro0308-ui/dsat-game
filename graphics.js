@@ -3,7 +3,7 @@
    Everything is generated in code, so there is nothing to download. game.js calls DSAT_GFX.install(ctx) once at start-up. */
 window.DSAT_GFX = { install(ctx) {
   'use strict';
-  const { T, scene, camera, renderer } = ctx;
+  const { T, scene, camera, renderer } = ctx, t00 = performance.now();
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   let seed = 90210; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a);
   const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -125,10 +125,10 @@ window.DSAT_GFX = { install(ctx) {
   }
   function crownGeometry() { // leaf cards on a lumpy ball, normals point away from the centre so the light wraps softly
     const pos = [], nor = [], uv = [], idx = [], n = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), p = new T.Vector3(), q = new T.Vector3();
-    for (let i = 0; i < 64; i++) {
-      const y = 1 - 2 * (i + 0.5) / 64, r = Math.sqrt(1 - y * y), t = i * 2.39996; n.set(Math.cos(t) * r, y, Math.sin(t) * r);
+    for (let i = 0; i < 40; i++) {
+      const y = 1 - 2 * (i + 0.5) / 40, r = Math.sqrt(1 - y * y), t = i * 2.39996; n.set(Math.cos(t) * r, y, Math.sin(t) * r);
       const rad = 1.45 * (0.8 + 0.35 * rnd()) * (y < -0.4 ? 0.75 : 1); a.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(n).normalize(); b.crossVectors(n, a); b.addScaledVector(n, rr(-0.5, 0.5)).normalize();
-      const s = rr(0.75, 1.15), o = pos.length / 3; p.copy(n).multiplyScalar(rad); p.y = p.y * 0.9 + 4.2;
+      const s = rr(0.95, 1.35), o = pos.length / 3; p.copy(n).multiplyScalar(rad); p.y = p.y * 0.9 + 4.2;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { q.copy(p).addScaledVector(a, u * s).addScaledVector(b, v * s); pos.push(q.x, q.y, q.z); q.y -= 4.2; q.normalize(); nor.push(q.x, q.y, q.z); uv.push((u + 1) / 2, (v + 1) / 2); }
       idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
@@ -148,7 +148,13 @@ window.DSAT_GFX = { install(ctx) {
   const cube = new T.BoxGeometry(1, 1, 1), cyl = new T.CylinderGeometry(1, 1, 1, 12), cone = new T.CylinderGeometry(0.05, 1, 1, 12), ball = new T.IcosahedronGeometry(1, 1);
   function part(g, geo, mat, x, y, z, w, h, d, ry = 0, shadow = false) { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(w, h, d); m.rotation.y = ry; m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; }
   let built = false;
-  const stats = { buildings: 0, parts: 0, props: 0 };
+  const stats = { buildings: 0, parts: 0, props: 0, installMs: 0 }, mine = new Set([...trims, dark, steel, glass, tankM, leafM, red, woodM, panel]);
+  let detailMeshes = null, cullT = 0;
+  // building details are only drawn close to the camera; the radius shrinks when the auto-tuner reports a slow PC
+  function cullDetails() {
+    if (!detailMeshes) { detailMeshes = []; scene.traverse((o) => { if (o.isMesh && mine.has(o.material)) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); detailMeshes.push({ o, s: o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld) }); } }); }
+    camera.getWorldPosition(_p); const R = ctx.quality(); for (const { o, s } of detailMeshes) o.visible = _p.distanceTo(s.center) - s.radius < R;
+  }
   function buildDetails() {
     if (built) return; built = true;
     for (const b of ctx.blockers) {
@@ -215,6 +221,7 @@ window.DSAT_GFX = { install(ctx) {
     const s = clamp((night - 0.3) / 0.5, 0, 1); ctx.volFogMat.uniforms.lampCol.value.setRGB(1, 0.74, 0.42).multiplyScalar(s * 0.055 * (1 + wx.fog * 3 + wx.rain * 1.6) * OPT.fog);
     ctx.REFL.rt.value = performance.now() / 1000; ctx.gradeMat.uniforms.lens.value = inside ? 0 : clamp(wx.rain * 1.3 - 0.3, 0, 1);
     if ((envT -= dt) <= 0) { envT = 2; const c = wx.cloud + wx.rain; if (Math.abs(c - envC) > 0.18) { envC = c; ctx.rebuildEnv(); } }   // reflections follow the weather, not only the time of day
+    if (built && (cullT -= dt) <= 0) { cullT = 0.4; cullDetails(); }
     splashes.visible = !inside && !low && wx.rain > 0.05;
     if (splashes.visible) {
       splashMat.uniforms.k.value = wx.rain * 0.8; splashMat.uniforms.lit.value = 1 - night * 0.65; splashMat.uniforms.px.value = renderer.domElement.height; camera.getWorldPosition(_p); camera.getWorldDirection(_d); const cx = _p.x + _d.x * 11, cz = _p.z + _d.z * 11;
@@ -231,5 +238,6 @@ window.DSAT_GFX = { install(ctx) {
     const inp = row.querySelector('input'), b = row.querySelector('b'), show = () => { b.textContent = Math.round(OPT[k] * 100) + '%'; }; inp.value = OPT[k]; show();
     inp.addEventListener('input', () => { OPT[k] = +inp.value; show(); try { localStorage.setItem('dsatcity_gfx', JSON.stringify(OPT)); } catch (e) { /* ignore */ } }); note.before(row);
   }
+  stats.installMs = Math.round(performance.now() - t00);
   return { update, buildDetails, nearestLamps, OPT, stats };
 } };
