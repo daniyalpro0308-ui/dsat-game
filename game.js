@@ -313,7 +313,7 @@ sky.renderOrder = -1; scene.add(sky);
 const hemi = new T.HemisphereLight(0xbfd8ff, 0x4a4236, 0.5); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffffff, 1.5);
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 });
+Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 1, far: 500 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun); scene.add(sun.target);
 const flashLight = new T.PointLight(0xffb060, 0, 30, 2); scene.add(flashLight);
@@ -327,7 +327,7 @@ function rebuildEnv() { const rt = pmrem.fromScene(envScene, 0.04); if (envRT) e
    -> bloom -> depth of field -> colour grading. FX.level: 2 = everything, 1 = no planar reflection + cheaper fog
    (the auto-tuner steps down to 1 before it turns the whole post chain off). */
 const FX = { level: 2, frame: 0 };
-let gfx = null, photo = null; // graphics.js and pathtracer.js, installed at the end of boot()
+let gfx = null, photo = null, town = null; // graphics.js and pathtracer.js, installed at the end of boot()
 // tileable value noise for procedural textures (wraps every `per` cells on both axes)
 function tnoise(x, y, per, seed) {
   const h = (a, b) => { a = ((a % per) + per) % per; b = ((b % per) + per) % per; let k = (a * 374761393 + b * 668265263 + seed * 1442695041) | 0; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967295; };
@@ -562,9 +562,10 @@ function groundY(x, z) {
   if (planeFloor && Math.abs(x - planeFloor.ox) < 3 && Math.abs(z - planeFloor.oz) < 14) return planeFloor.floorY;
   if (onPier(x, z)) return z < PIER.z0 + 12 ? lerp(0.3, PIER.y, (z - PIER.z0) / 12) : PIER.y;
   if (onDock(x, z)) return DOCK.y;
+  if (town) { const ty = town.height(x, z); if (ty != null) return ty; }
   return inBlock(x, z) ? 0.3 : 0;
 }
-const walkable = (x, z) => curHouse ? Math.abs(x - curHouse.ox) < (curHouse.hw || 10.6) && Math.abs(z - curHouse.oz) < (curHouse.hd || 7.6) : inAnyRegion(x, z) || (x > WORLD.minX && x < WORLD.maxX && z > WORLD.minZ && (z < SHORE || onPier(x, z) || onDock(x, z)));
+const walkable = (x, z) => curHouse ? Math.abs(x - curHouse.ox) < (curHouse.hw || 10.6) && Math.abs(z - curHouse.oz) < (curHouse.hd || 7.6) : inAnyRegion(x, z) || (x > WORLD.minX && x < WORLD.maxX && z > WORLD.minZ && (z < SHORE || onPier(x, z) || onDock(x, z))) || !!(town && town.inside(x, z));
 const REGION_RECTS = [[-1100, 320, -5000, -4100], [-1100, 320, -10000, -9100], [-1100, 320, -15000, -14100], [-1100, 320, -20000, -19100]];
 const inAnyRegion = (x, z) => REGION_RECTS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
 
@@ -609,7 +610,8 @@ function addSign(text, bg, fg, x, y, z, w, h, rotY, glow) {
 const neonSigns = [];
 
 // ground, asphalt, beach, water
-const groundMesh = new T.Mesh(new T.PlaneGeometry(3400, 3400), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+const groundMesh = new T.Mesh(new T.PlaneGeometry(3400, 2042), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+{ const uv = groundMesh.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.6); } groundMesh.position.z = -679; // stops at the shore: it used to poke up through the sea
 groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.y = -0.06; groundMesh.receiveShadow = true; scene.add(groundMesh);
 const asphalt = new T.Mesh(new T.PlaneGeometry(N * CELL + ROAD, N * CELL + ROAD), new T.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 }));
 asphalt.rotation.x = -Math.PI / 2; asphalt.position.y = 0.0; asphalt.receiveShadow = true; scene.add(asphalt);
@@ -2730,14 +2732,14 @@ function updateSky(dt) {
   skyMat.uniforms.top.value.copy(_c1); skyMat.uniforms.bottom.value.copy(_c2); skyMat.uniforms.sunDir.value.copy(sunDir); skyMat.uniforms.night.value = night;
   skyMat.uniforms.sunColor.value.setRGB(1, 0.75 + day * 0.2, 0.5 + day * 0.4).multiplyScalar(elev > -0.05 ? 1 : 0);
   scene.fog.color.copy(_c2);
-  const sunI = 1.75 * smooth(-0.04, 0.22, elev);
+  const sunI = 2.5 * smooth(-0.04, 0.22, elev);
   const moonI = 0.32 * night;
   const ref = P.car ? P.car.pos : P.pos;
-  if (sunI >= moonI) { sun.position.set(ref.x + sunDir.x * 220, sunDir.y * 220 + 5, ref.z + sunDir.z * 220); sun.intensity = sunI; sun.color.setRGB(1, 0.78 + day * 0.2, 0.6 + day * 0.38); }
+  if (sunI >= moonI) { sun.position.set(ref.x + sunDir.x * 220, sunDir.y * 220 + 5, ref.z + sunDir.z * 220); sun.intensity = sunI; sun.color.setRGB(1, 0.78 + day * 0.16, 0.6 + day * 0.24); }
   else { sun.position.set(ref.x - sunDir.x * 220, Math.max(60, -sunDir.y * 220), ref.z - sunDir.z * 220 + 80); sun.intensity = moonI; sun.color.setRGB(0.6, 0.7, 1); }
   sun.target.position.set(ref.x, 0, ref.z);
-  hemi.intensity = 0.16 + 0.42 * day; hemi.color.copy(_c1).lerp(C(0xffffff), 0.3); hemi.groundColor.setRGB(0.25 * day + 0.05, 0.22 * day + 0.05, 0.2 * day + 0.07);
-  renderer.toneMappingExposure = 1.05 + night * 0.35;
+  hemi.intensity = 0.16 + 0.2 * day; hemi.color.copy(_c1).lerp(C(0xffffff), 0.3); hemi.groundColor.setRGB(0.25 * day + 0.05, 0.22 * day + 0.05, 0.2 * day + 0.07);
+  renderer.toneMappingExposure = 0.92 + night * 0.48;
   if (bloom) { bloom.strength = 0.22 + smooth(0.2, 0.8, night) * 0.7; bloom.threshold = 0.85 - night * 0.2; }
   const wi = 0.02 + smooth(0.15, 0.7, night) * 1.15;
   for (const m of buildingMats) m.emissiveIntensity = wi;
@@ -2840,7 +2842,7 @@ const TRACK = { cx: 0, cz: -480, W: 16, pts: [], tan: [], NP: 420 };
   }
 }
 
-const MAP = { minX: -HALF - 420, minZ: -HALF - 330, w: 2 * HALF + 520, h: 2 * HALF + 510 };
+const MAP = { minX: -HALF - 420, minZ: -HALF - 330, w: 2 * HALF + 810, h: 2 * HALF + 510 }; // wide enough for Sakura Town in the east
 const mapC = makeCanvas(MAP.w, MAP.h);
 {
   const x = mapC.getContext('2d'); const X = (wx) => wx - MAP.minX, Z = (wz) => wz - MAP.minZ;
@@ -2922,7 +2924,7 @@ function drawBigMap() {
   const ox = (innerWidth - CM.w * s) / 2, oy = (innerHeight - CM.h * s) / 2;
   bctx.fillStyle = '#05080c'; bctx.fillRect(0, 0, big.width, big.height); bctx.drawImage(CMC, ox, oy, CM.w * s, CM.h * s);
   const toB = (x, z) => [ox + (x - CM.minX) * s, oy + (z - CM.minZ) * s];
-  const labels = CM !== MAP && CM !== MAP2 ? townLabels() : CM !== MAP ? [['VERDANTIA AIRPORT', RWX + 40, -4560], ['MERCADO', -230, -4590], ['RESORT', 0, -4660], ['CLINIC', VER.clinic.x, VER.clinic.z - 20], ['BEACH', 260, -4550]] : [['AIRPORT', RWX + 40, -150], ['VIPER KINGS', (GANGS[0].rect.x0 + GANGS[0].rect.x1) / 2, (GANGS[0].rect.z0 + GANGS[0].rect.z1) / 2], ['IRON LIONS', (GANGS[1].rect.x0 + GANGS[1].rect.x1) / 2, (GANGS[1].rect.z0 + GANGS[1].rect.z1) / 2], ['HELIPAD', HELIPAD.x, HELIPAD.z - 14], ['DSAT RACEWAY', TRACK.cx, TRACK.cz], ['VESPER PIER', PIER.x, PIER.z1 - 10], ['DOCKS', node(7) + 30, HALF + 40], ['DSAT TOWER', blockMin(4) + 30, blockMin(3) + 30], ['HOSPITAL', blockMin(1) + 30, blockMin(1) + 30], ['POLICE', blockMin(6) + 30, blockMin(2) + 30], ["YARWISH'S VILLA", blockMin(0) + 30, blockMin(7) + 30], ["JARVIS' GARAGE", blockMin(7) + 30, blockMin(4) + 30], ['CENTRAL PARK', blockMin(2) + 30, blockMin(3) + 30]];
+  const labels = CM !== MAP && CM !== MAP2 ? townLabels() : CM !== MAP ? [['VERDANTIA AIRPORT', RWX + 40, -4560], ['MERCADO', -230, -4590], ['RESORT', 0, -4660], ['CLINIC', VER.clinic.x, VER.clinic.z - 20], ['BEACH', 260, -4550]] : [['AIRPORT', RWX + 40, -150], ['VIPER KINGS', (GANGS[0].rect.x0 + GANGS[0].rect.x1) / 2, (GANGS[0].rect.z0 + GANGS[0].rect.z1) / 2], ['IRON LIONS', (GANGS[1].rect.x0 + GANGS[1].rect.x1) / 2, (GANGS[1].rect.z0 + GANGS[1].rect.z1) / 2], ['HELIPAD', HELIPAD.x, HELIPAD.z - 14], ['DSAT RACEWAY', TRACK.cx, TRACK.cz], ['VESPER PIER', PIER.x, PIER.z1 - 10], ['DOCKS', node(7) + 30, HALF + 40], ['DSAT TOWER', blockMin(4) + 30, blockMin(3) + 30], ['HOSPITAL', blockMin(1) + 30, blockMin(1) + 30], ['POLICE', blockMin(6) + 30, blockMin(2) + 30], ["YARWISH'S VILLA", blockMin(0) + 30, blockMin(7) + 30], ["JARVIS' GARAGE", blockMin(7) + 30, blockMin(4) + 30], ['CENTRAL PARK', blockMin(2) + 30, blockMin(3) + 30], ['SAKURA TOWN', 540, 140]];
   bctx.font = '600 12px Inter'; bctx.textAlign = 'center';
   for (const [t, x, z] of labels) { const [px, py] = toB(x, z); bctx.fillStyle = 'rgba(0,0,0,.6)'; bctx.fillText(t, px + 1, py + 1); bctx.fillStyle = '#fff'; bctx.fillText(t, px, py); }
   drawTurfs(bctx, toB); drawRoute(bctx, toB, 4); bigTo = { ox, oy, s };
@@ -3097,7 +3099,7 @@ function maintainPopulation() {
 function update(dt) {
   elapsed += dt;
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -6227,7 +6229,7 @@ const ZONES = { built: false, lists: new Map(), interiors: [], cur: null, room: 
 function buildZones() {
   ZONES.built = true;
   if (gfx && !lowGfx) gfx.buildDetails(); // balconies, ledges, roofs, street props: added first so they get merged and zoned below
-  const skip = new Set([sky, camera]);
+  const skip = new Set([sky, camera]); if (town) skip.add(town.group);
   for (const k in PLANES) skip.add(PLANES[k].g);
   if (HELI.g) skip.add(HELI.g);
   if (typeof AIR !== 'undefined') { if (AIR.ai) skip.add(AIR.ai.g); if (AIR.ai2) skip.add(AIR.ai2.g); if (AIR.tug) skip.add(AIR.tug.g); }
@@ -6520,6 +6522,15 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyP' && started) setPaused
 // warm up: populate a little so the title flyover has life
 for (let i = 0; i < 18; i++) spawnTraffic(0);
 for (let i = 0; i < 20; i++) spawnPed(false);
+try {
+  if (window.DSAT_TOWN) {
+    const mx = mapC.getContext('2d');
+    town = window.DSAT_TOWN.install({ T, scene, camera, renderer, colliders, addCollider, lampSpots, HOUSES, WORKPLACES, SHOPS, DESI_MENUS, makeMarker, setMarker, makeHuman, animateHuman, peds, removePed, vehicles, damageVehicle, hurtPlayer, groundY, tone,
+      audio: () => A.ctx, night: () => night, curHouse: () => curHouse, P: () => P, mapRect: (x, z, w, d, c) => { mx.fillStyle = c; mx.fillRect(x - MAP.minX, z - MAP.minZ, w, d); } });
+    const goTown = () => { if (curHouse || P.heli || P.ride) { toast('Go outside first', 2.5); return; } const [x, z] = town.spawn; if (P.car) { P.car.pos.set(x + 1.5, groundY(x, z), z); P.car.vel.set(0, 0, 0); P.car.heading = Math.PI; } else { P.pos.set(x, 0, z); P.y = groundY(x, z); P.vy = 0; P.face = Math.PI; } camYaw = Math.PI; };
+    town.go = goTown; CHEATS.push({ code: 'SAKURA', num: '9200', desc: 'Travel to Sakura Town (or drive east past the city)', fn: goTown });
+  }
+} catch (e) { console.warn('town off', e); }
 loadAll();
 try {
   if (window.DSAT_GFX) {
@@ -6550,6 +6561,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, get town() { return town; }, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();
