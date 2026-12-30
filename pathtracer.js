@@ -4,7 +4,7 @@
 window.DSAT_PT = { create(ctx, gfx) {
   'use strict';
   const { T, scene, camera, renderer } = ctx;
-  const MAX_TRI = 420000, LAYER = 512, MAX_LAYERS = 44, TARGET = 600, W = 4096;
+  const MAX_TRI = 420000, LAYER = 512, MAX_LAYERS = 64, TARGET = 600, W = 4096;
   const S = { active: false, busy: false, samples: 0, tris: 0, error: '' };
   let res = null, bar = null, hudWas = false;
 
@@ -19,7 +19,8 @@ window.DSAT_PT = { create(ctx, gfx) {
         if (m0 && !m0.isShaderMaterial && m0.visible !== false && m0.blending !== T.AdditiveBlending && !(m0.transparent && m0.opacity < 0.05)) {
           let d = 0;
           if (!o.isInstancedMesh) { if (o.isSkinnedMesh) d = eye.distanceTo(sph.center.setFromMatrixPosition(o.matrixWorld)); else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); d = Math.max(0, eye.distanceTo(sph.center) - sph.radius); } }
-          if (d < 750) list.push({ o, d });
+          const g = o.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3, big = Array.isArray(o.material) && ctx.mats.buildings.includes(o.material[0]);
+          if (d < 750 && !(tris > 2500 && d > 60 && !o.isInstancedMesh)) list.push({ o, d: big || m0 === ctx.mats.asphalt || m0 === ctx.mats.walk ? d - 1000 : d });   // the city itself first, far-away detailed models are skipped
         }
       }
       for (const c of o.children) walk(c);
@@ -35,14 +36,16 @@ window.DSAT_PT = { create(ctx, gfx) {
       try { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, LAYER, LAYER); if (t.flipY) cx.setTransform(1, 0, 0, -1, 0, LAYER); cx.drawImage(t.image, 0, 0, LAYER, LAYER); layers.push(cx.getImageData(0, 0, LAYER, LAYER).data); id = layers.length - 1; } catch (e) { /* unreadable picture: use the plain colour */ }
       layId.set(key, id); return id;
     }
-    const wet = layer(ctx.wetRoughTex);
+    const avg = (t) => { try { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, 8, 8); cx.drawImage(t.image, 0, 0, 8, 8); const p = cx.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0, a = 0; for (let i = 0; i < 256; i += 4) { const w = p[i + 3]; r += p[i] * w; g += p[i + 1] * w; b += p[i + 2] * w; a += w; } return a ? [r / a / 255, g / a / 255, b / a / 255] : [1, 1, 1]; } catch (e) { return [0.6, 0.6, 0.6]; } };
+    const wet = layer(ctx.wetRoughTex); for (const m of [ctx.mats.asphalt, ctx.mats.walk, ...ctx.mats.buildings]) for (const t of [m.map, m.emissiveMap, m.roughnessMap, m.normalMap]) layer(t);   // slots for the city are reserved first
     function material(m) {
       if (matId.has(m)) return matId.get(m);
       const c = m.color || new T.Color(1, 1, 1), basic = !!m.isMeshBasicMaterial, paint = basic && m.polygonOffset, e = m.emissive, k = m.emissiveIntensity == null ? 1 : m.emissiveIntensity;
       const map = layer(m.map), em = layer(m.emissiveMap), orm = layer(m.roughnessMap || m.metalnessMap), nm = layer(m.normalMap);
       let er = 0, eg = 0, eb = 0; if (e) { er = e.r * k; eg = e.g * k; eb = e.b * k; } if (basic && !paint) er = eg = eb = -1; // negative = shows its own colour
       const flag = m === ctx.mats.asphalt ? 1 : 0, op = m.transparent || m.alphaTest > 0 ? m.opacity : 1, srgb = m.map && m.map.encoding === T.sRGBEncoding ? 1 : 0;
-      mats.push(c.r, c.g, c.b, op, er, eg, eb, m.roughness == null ? 0.8 : m.roughness, m.metalness || 0, map, em, orm, nm, m.alphaTest || 0, srgb + flag * 2, m.normalScale ? m.normalScale.x : 1);
+      let cr = c.r, cg = c.g, cb = c.b; if (m.map && map < 0) { const q = avg(m.map), f = srgb ? 2.2 : 1; cr *= q[0] ** f; cg *= q[1] ** f; cb *= q[2] ** f; } if (m.emissiveMap && em < 0) { const q = avg(m.emissiveMap); er *= q[0]; eg *= q[1]; eb *= q[2]; }   // no slot left: use the average colour
+      mats.push(cr, cg, cb, op, er, eg, eb, m.roughness == null ? 0.8 : m.roughness, m.metalness || 0, map, em, orm, nm, m.alphaTest || 0, srgb + flag * 2, m.normalScale ? m.normalScale.x : 1);
       const id = mats.length / 16 - 1; matId.set(m, id); return id;
     }
     const v = new T.Vector3(), mw = new T.Matrix4(), nmx = new T.Matrix3(), ic = new T.Color(), uvm = new T.Matrix3(), u2 = new T.Vector2();
@@ -269,6 +272,6 @@ window.DSAT_PT = { create(ctx, gfx) {
     return true;
   }
   function close() { if (!S.active) return; S.active = S.busy = false; free(); renderer.setRenderTarget(null); bar.hidden = true; document.getElementById('hud').hidden = hudWas; ctx.onClose(S.error); }
-  function frame() { if (S.busy || !res) return; try { step(); info(S.samples >= TARGET ? 'Finished' : S.samples ? `Path tracing… ${S.samples} / ${TARGET}` : 'Path tracing…'); } catch (e) { S.error = 'Photo mode failed: ' + e.message; close(); } }
+  function frame() { if (S.busy || !res) return; try { step(); info(S.samples >= TARGET ? 'Finished' : S.samples ? `Path tracing… ${S.samples} / ${TARGET}` : `First pass… ${Math.round((100 * res.i) / (res.tiles * res.tiles))}%`); } catch (e) { S.error = 'Photo mode failed: ' + e.message; close(); } }
   return { state: S, open, close, frame, toggle() { return S.active ? (close(), true) : open(); } };
 } };
