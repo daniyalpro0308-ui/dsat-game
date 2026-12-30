@@ -6,6 +6,8 @@ window.DSAT_CARS = (() => {
     sedan: { hood: 0.13, front: 0.8, rear: 0.7, tail: 0.05, crown: 0.03 }, taxi: { hood: 0.13, front: 0.8, rear: 0.7, tail: 0.05, crown: 0.03 }, police: { hood: 0.12, front: 0.8, rear: 0.7, tail: 0.05, crown: 0.03 },
     suv: { hood: 0.1, front: 0.6, rear: 0.28, tail: 0.02, crown: 0.03 }, muscle: { hood: 0.07, front: 0.62, rear: 1.05, tail: 0.02, crown: 0.045, classic: true },
   };
+  // glass: windscreen base, roof front, roof rear, rear window base (metres from the cabin centre)
+  for (const k in SHAPE) SHAPE[k].cut = k === 'suv' ? [1.45, 0.7, -1.7, -1.95] : k === 'muscle' ? [1.12, 0.3, -0.5, -1.55] : [1.32, 0.45, -0.72, -1.5];
   const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
   function grid(T, rows, caps) { // rows of [x,y,z] lists -> smooth indexed mesh
     const n = rows[0].length, p = [], ix = []; for (const r of rows) for (const v of r) p.push(v[0], v[1], v[2]);
@@ -17,7 +19,7 @@ window.DSAT_CARS = (() => {
   const pipe = (T, pts, r, seg = 24, side = 6) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((q) => new T.Vector3(...q))), seg, r, side, false);
   function geos(T, k, kind) {
     const S = SHAPE[kind], L2 = k.L / 2, W2 = k.W / 2, belt = 0.33 + k.H, [cw, ch, cl, cz] = k.cab, wz = L2 - 0.85, ar = 0.46;
-    const zf = cz + cl / 2 + S.front, zb = Math.max(-L2 + 0.18, cz - cl / 2 - S.rear);
+    const zf = cz + S.cut[0], zb = Math.max(-L2 + 0.18, cz + S.cut[3]), up = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return 1 - Math.pow(1 - t, 1.45); };
     const deck = (z) => { let y = belt; if (z > zf) y -= S.hood * Math.pow((z - zf) / (L2 - zf), 1.7); if (z < zb) y -= S.tail * (zb - z) / (L2 + zb + 0.01); const e = L2 - Math.abs(z); if (e < 0.3) y -= 0.15 * Math.pow(1 - e / 0.3, 2.2); return y; };
     const wide = (z) => { const n = Math.abs(z) / L2, e = L2 - Math.abs(z); return W2 * (1 - 0.055 * n ** 4 - (e < 0.35 ? 0.13 * Math.pow(1 - e / 0.35, 2.4) : 0)); };
     const low = (z) => { const e = L2 - Math.abs(z); let y = 0.27 + (e < 0.35 ? 0.08 * (1 - e / 0.35) : 0); const d = Math.abs(Math.abs(z) - wz); if (d < ar) y = Math.max(y, 0.38 + Math.sqrt(ar * ar - d * d)); return y; };
@@ -28,7 +30,7 @@ window.DSAT_CARS = (() => {
       half.push([w * 0.905, y1 - 0.035, z], [w * 0.83, y1 - 0.004, z], [w * 0.45, y1 + S.crown * 0.7, z]); return [...half, [0, y1 + S.crown, z], ...half.slice().reverse().map((q) => [-q[0], q[1], q[2]])];
     });
     const body = grid(T, rows, true);
-    const top0 = cz - cl / 2, top1 = cz + cl / 2 - 0.12, rf = (z) => { const f = smooth((zf - z) / (zf - top1)), b = smooth((z - zb) / (top0 - zb)); return belt + ch * Math.min(Math.sin(f * Math.PI / 2), Math.sin(b * Math.PI / 2)) - 0.02 * ((z - cz) / cl) ** 2; };
+    const top0 = cz + S.cut[2], top1 = cz + S.cut[1], rf = (z) => { const f = up((zf - z) / (zf - top1)), b = up((z - zb) / (top0 - zb)); return belt + ch * (S.classic ? 0.92 : 1) * Math.min(f, b) - 0.02 * ((z - cz) / cl) ** 2; };
     const sect = (z, lift = 0) => { const y = Math.max(rf(z), belt + 0.012), t = (y - belt) / ch, xb = cw / 2 * 1.03, xt = xb - (xb - cw / 2 * 0.8) * t, b = deck(z) - 0.02; return [[xb, b, z], [(xb + xt) / 2 + 0.02 * t, (b + y) / 2, z], [xt, y - 0.045 * t + lift, z], [xt * 0.9, y + lift, z], [xt * 0.45, y + 0.02 * t + lift, z], [0, y + 0.028 * t + lift, z]]; };
     const mir = (h) => [...h, ...h.slice(0, -1).reverse().map((q) => [-q[0], q[1], q[2]])], CZ = []; for (let i = 0; i <= 26; i++) CZ.push(zb + (i / 26) * (zf - zb));
     const cabin = grid(T, CZ.map((z) => mir(sect(z))), false), RZ = []; for (let i = 0; i <= 10; i++) RZ.push(top0 - 0.04 + (i / 10) * (top1 - top0 + 0.08));
