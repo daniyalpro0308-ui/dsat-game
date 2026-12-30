@@ -11,7 +11,7 @@ let HUMAN = null;
 const MODEL_YAW = Math.PI;
 // Bakes the soldier's Idle / Walk / Run clips onto another Mixamo-style skeleton.
 // Both skeletons are put in T-pose; every frame each bone gets the same WORLD rotation change (from T-pose) as the source bone.
-function retargetClips(T, srcScene, srcClips, dstScene, mapName, dstTPose, yawFix) {
+function retargetClips(T, srcScene, srcClips, dstScene, mapName, dstTPose, yawFix, calm) {
   // the two models may face different ways: turn the source's world rotations into the target's frame
   const Y = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yawFix || 0), Yi = Y.clone().invert();
   const tpose = srcClips.find((c) => c.name === 'TPose');
@@ -43,6 +43,14 @@ function retargetClips(T, srcScene, srcClips, dstScene, mapName, dstTPose, yawFi
   const restS = new Map(), restD = new Map(), restDLocal = new Map();
   for (const [s, d] of pairs) { restS.set(s, wq(s)); restD.set(d, wq(d)); }
   dstScene.traverse((o) => restDLocal.set(o, o.quaternion.clone()));
+  // calm: the soldier waits in a fighting stance; ordinary people stand upright with their arms and legs hanging down
+  const boneDir = new Map(), bend = new Map(), ID = new T.Quaternion();
+  if (calm) for (const [, d] of pairs) { const m = /(Left|Right)(Arm|ForeArm|UpLeg|Leg)$/.exec(d.name), c = m && d.children.find((k) => k.isBone && /(ForeArm|Hand|Leg|Foot)$/.test(k.name)); if (!c) continue; const v = c.getWorldPosition(new T.Vector3()).sub(d.getWorldPosition(new T.Vector3())).normalize(), arm = /Arm/.test(m[2]), side = Math.sign(d.getWorldPosition(new T.Vector3()).x) || 1; boneDir.set(d, { v, arm, to: new T.Vector3(side * (m[2] === 'Arm' ? 0.2 : arm ? 0.06 : 0.05), -1, m[2] === 'ForeArm' ? 0.22 : 0).normalize() }); }
+  const relax = (b, w, delta) => {
+    const i = boneDir.get(b); if (i) { const q = new T.Quaternion().setFromUnitVectors(i.v.clone().applyQuaternion(delta).normalize(), i.to); q.copy(ID.clone().slerp(q, i.arm ? 0.85 : 0.9)); bend.set(b, q); return q.clone().multiply(w); }
+    if (/Hand$/.test(b.name)) { const q = bend.get(b.parent); return q ? q.clone().multiply(w) : w; }
+    return /(Hips|Spine\d?|Neck|Head|Shoulder|Foot|ToeBase)$/.test(b.name) ? w.clone().slerp(restD.get(b), 0.8) : w;
+  };
   // order the destination bones parent-first
   const order = []; dstScene.traverse((o) => { if (o.isBone) order.push(o); });
   const srcOf = new Map(pairs.map(([s, d]) => [d, s]));
@@ -59,7 +67,7 @@ function retargetClips(T, srcScene, srcClips, dstScene, mapName, dstTPose, yawFi
       for (const b of order) {
         const s = srcOf.get(b); let w;
         const pw = b.parent && worldD.has(b.parent) ? worldD.get(b.parent) : b.parent ? b.parent.getWorldQuaternion(new T.Quaternion()) : new T.Quaternion();
-        if (s) { const delta = Y.clone().multiply(wq(s).multiply(restS.get(s).clone().invert())).multiply(Yi); w = delta.multiply(restD.get(b)); }
+        if (s) { const delta = Y.clone().multiply(wq(s).multiply(restS.get(s).clone().invert())).multiply(Yi); w = delta.clone().multiply(restD.get(b)); if (calm && clip.name === 'Idle') w = relax(b, w, delta); }
         else w = pw.clone().multiply(restDLocal.get(b));
         worldD.set(b, w);
         const local = pw.clone().invert().multiply(w); local.toArray(vals.get(b), f * 4);
@@ -107,8 +115,8 @@ const rbScript = (k) => new Promise((res, rej) => { const s = document.createEle
 async function loadRB(k) {
   if (RBX.ready[k]) return;
   await rbScript(k); const g = await glbParse(window.RB[k]); window.RB[k] = null;
-  g.scene.traverse((o) => { if (!o.isMesh) return; const hair = /opacity/.test(o.material.name); Object.assign(o.material, { roughness: hair ? 0.6 : 0.78, metalness: 0, envMapIntensity: 0.7, transparent: false, depthWrite: true, alphaTest: hair ? 0.35 : 0, side: hair ? T.DoubleSide : T.FrontSide }); o.frustumCulled = false; });
-  RBX.ready[k] = { scene: g.scene, clips: retargetClips(T, HUMAN.scene, HUMAN.clips, g.scene, (n) => n.replace('mixamorig', ''), null, Math.PI), scale: (boneHeight(HUMAN.scene) / boneHeight(g.scene)) * (k[0] === 'f' || k === 'inf0' || k === 'cop2' ? 0.95 : 1) };
+  g.scene.traverse((o) => { if (!o.isMesh) return; const hair = /opacity/.test(o.material.name); Object.assign(o.material, { roughness: hair ? 0.6 : 0.78, metalness: 0, envMapIntensity: 1.2, transparent: false, depthWrite: true, alphaTest: hair ? 0.35 : 0, side: hair ? T.DoubleSide : T.FrontSide }); o.material.color.setScalar(1.3); o.frustumCulled = false; });
+  RBX.ready[k] = { scene: g.scene, clips: retargetClips(T, HUMAN.scene, HUMAN.clips, g.scene, (n) => n.replace('mixamorig', ''), null, Math.PI, true), scale: (boneHeight(HUMAN.scene) / boneHeight(g.scene)) * (k[0] === 'f' || k === 'inf0' || k === 'cop2' ? 0.95 : 1) };
   if (k[0] === 'f') RBX.w.push(k); else if (k[0] === 'm') RBX.m.push(k); else if (/^cop/.test(k)) RBX.cop.push(k);
 }
 async function loadRBRest() { for (const k of RB_LATER) { try { await loadRB(k); } catch (e) { console.warn('person skipped', k, e.message); } await new Promise((r) => setTimeout(r, 350)); } }
@@ -2769,7 +2777,7 @@ function updateSky(dt) {
   else { sun.position.set(ref.x - sunDir.x * 220, Math.max(60, -sunDir.y * 220), ref.z - sunDir.z * 220 + 80); sun.intensity = moonI; sun.color.setRGB(0.6, 0.7, 1); }
   sun.target.position.set(ref.x, 0, ref.z);
   hemi.intensity = 0.16 + 0.2 * day; hemi.color.copy(_c1).lerp(C(0xffffff), 0.3); hemi.groundColor.setRGB(0.25 * day + 0.05, 0.22 * day + 0.05, 0.2 * day + 0.07);
-  renderer.toneMappingExposure = 0.92 + night * 0.48;
+  renderer.toneMappingExposure = (0.92 + night * 0.48) * (curHouse && curHouse.id === 'cafe' ? 0.62 : 1);
   if (bloom) { bloom.strength = 0.22 + smooth(0.2, 0.8, night) * 0.7; bloom.threshold = 0.85 - night * 0.2; }
   const wi = 0.02 + smooth(0.15, 0.7, night) * 1.15;
   for (const m of buildingMats) m.emissiveIntensity = wi;
@@ -6555,7 +6563,7 @@ for (let i = 0; i < 20; i++) spawnPed(false);
 try {
   if (window.DSAT_TOWN) {
     const mx = mapC.getContext('2d');
-    const tctx = ({ T, scene, camera, renderer, colliders, addCollider, lampSpots, HOUSES, WORKPLACES, SHOPS, DESI_MENUS, makeMarker, setMarker, makeHuman, animateHuman, peds, removePed, vehicles, damageVehicle, hurtPlayer, groundY, tone, setWork, police: [blockMin(6) + 30, blockMin(2) + 36], extra: (x, z) => !!(prison && prison.inside(x, z)),
+    const tctx = ({ T, scene, camera, renderer, colliders, addCollider, lampSpots, HOUSES, WORKPLACES, SHOPS, DESI_MENUS, makeMarker, setMarker, makeHuman, animateHuman, peds, removePed, vehicles, damageVehicle, hurtPlayer, groundY, tone, setWork, police: [blockMin(6) + 30, blockMin(2) + 30], extra: (x, z) => !!(prison && prison.inside(x, z)),
       audio: () => A.ctx, night: () => night, curHouse: () => curHouse, P: () => P, mapRect: (x, z, w, d, c) => { mx.fillStyle = c; mx.fillRect(x - MAP.minX, z - MAP.minZ, w, d); } });
     town = window.DSAT_TOWN.install(tctx); if (window.DSAT_PRISON) prison = window.DSAT_PRISON.install(tctx, town.kit);
     const goTown = () => { if (curHouse || P.heli || P.ride) { toast('Go outside first', 2.5); return; } const [x, z] = town.spawn; if (P.car) { P.car.pos.set(x + 1.5, groundY(x, z), z); P.car.vel.set(0, 0, 0); P.car.heading = Math.PI; } else { P.pos.set(x, 0, z); P.y = groundY(x, z); P.vy = 0; P.face = Math.PI; } camYaw = Math.PI; };
