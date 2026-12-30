@@ -4,16 +4,21 @@ on:
     branches: [graphics-upgrade]
     paths: ['.github/workflows/people.yml', 'tools/convert_people.py']
 permissions:
-  contents: read
+  contents: write
 jobs:
-  sheet:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
       - run: |
-          gh api "repos/microsoft/Microsoft-Rocketbox/git/trees/HEAD?recursive=1" --jq '.tree[].path' | grep -E '^Assets/Avatars/(Adults|Professions)/[^/]+/[^/]+\.png$' > l.txt; wc -l l.txt; cat l.txt
-          mkdir p; while read -r f; do echo "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/$f"; done < l.txt | xargs -P 12 -I{} sh -c 'curl -sfL "{}" -o "p/$(basename "{}")" || true'
-          sudo apt-get install -y imagemagick >/dev/null; mkdir out
-          for g in Female Male; do montage -label '%t' $(ls p/*.png | grep "_$g\|/$g") -geometry 150x250+3+3 -tile 10x -pointsize 11 out/$g.jpg; done; ls -la out
+          sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
+          pip install -q bpy==4.2.0 --extra-index-url https://download.blender.org/pypi/ 'numpy<2' pillow
+          python tools/convert_people.py
         env: { GH_TOKEN: '${{ github.token }}' }
-      - uses: actions/upload-artifact@v4
-        with: { name: sheet, path: out }
+      - run: |
+          ls -la lib/rb; rm -rf dl
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add lib/rb; git commit -m "Add 26 realistic people (Microsoft Rocketbox, MIT)"; for i in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep 3; done
