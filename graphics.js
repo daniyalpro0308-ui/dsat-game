@@ -43,9 +43,9 @@ window.DSAT_GFX = { install(ctx) {
   const slab = field(256, (u, v) => { const e = Math.min((u * 4) % 1, 1 - (u * 4) % 1, (v * 4) % 1, 1 - (v * 4) % 1); return clamp(e * 22, 0, 1) * 0.9 + fbm(u, v, 48, 11, 2) * 0.28; });
   surface(ctx.mats.walk, slab, 256, 2.6, 0.8, (h) => 0.98 - h * 0.22);
   const blades = field(256, (u, v) => fbm(u, v, 72, 21, 2) * 0.9 + fbm(u, v, 9, 23, 3) * 0.7);
-  for (const m of ctx.mats.grass) { surface(m, blades, 256, 2.2, 0.7); m.envMapIntensity = 0.35; }
+  for (const m of ctx.mats.grass) { surface(m, blades, 256, 2.2, 0.7); m.envMapIntensity = 0.35; m.color.setRGB(0.66, 0.74, 0.5); }
   const dunes = field(256, (u, v) => 0.5 + 0.35 * Math.sin((v * 14 + fbm(u, v, 4, 31, 3) * 2.2) * Math.PI * 2) + fbm(u, v, 64, 33, 1) * 0.25);
-  surface(ctx.mats.sand, dunes, 256, 1.6, 0.6); ctx.mats.walk.envMapIntensity = ctx.mats.sand.envMapIntensity = 0.5; ctx.mats.asphalt.envMapIntensity = 0.7;
+  surface(ctx.mats.sand, dunes, 256, 1.6, 0.6); ctx.mats.walk.envMapIntensity = ctx.mats.sand.envMapIntensity = 0.5; ctx.mats.asphalt.envMapIntensity = 0.7; ctx.mats.walk.color.multiplyScalar(0.8);
   const planks = field(256, (u, v) => { const e = Math.min((v * 8) % 1, 1 - (v * 8) % 1); return clamp(e * 14, 0, 1) + fbm(u * 0.999, v, 32, 41, 2) * 0.35; });
   for (const m of ctx.mats.wood) surface(m, planks, 256, 2.4, 0.8, (h) => 0.95 - h * 0.25);
   for (const m of ctx.mats.concrete) surface(m, grain, 256, 1.6, 0.6);
