@@ -70,13 +70,13 @@ window.DSAT_TOWN = { install(ctx) {
   const SIZE = { wood: 1.6, plaster: 4, tile: 2, stone: 3, block: 3.2, brick: 1.3, asphalt: 9, pave: 6.4, dirt: 4, grass: 3.5 };
 
   /* ---------- mesh builder ---------- */
-  let bufs = {}, X = new T.Matrix4(); const L = new T.Matrix4(), v = new T.Vector3(), n3 = new T.Vector3(), eu = new T.Euler(), qu = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1), tc = new T.Color();
+  const rgb = {}; let bufs = {}, X = new T.Matrix4(); const L = new T.Matrix4(), v = new T.Vector3(), n3 = new T.Vector3(), eu = new T.Euler(), qu = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1), tc = new T.Color();
   const buf = (m) => bufs[m] || (bufs[m] = { p: [], n: [], u: [], c: [], i: [] });
   const at = (x, z, ry = 0, y = 0) => { X = new T.Matrix4().makeRotationY(ry); X.setPosition(x, y, z); };
   function poly(m, pts, uvs, col, normals, vary = 0.05) {
-    const b = buf(m), o = b.p.length / 3, w = pts.map((p) => new T.Vector3(p[0], p[1], p[2]).applyMatrix4(X)); tc.set(col); const k = 1 - rnd() * vary;
-    if (!normals) { va.subVectors(w[1], w[0]); vb.subVectors(w[2], w[0]); n3.crossVectors(va, vb).normalize(); }
-    w.forEach((p, i) => { b.p.push(p.x, p.y, p.z); if (normals) v.set(...normals[i]).transformDirection(X); else v.copy(n3); b.n.push(v.x, v.y, v.z); b.u.push(uvs[i][0], uvs[i][1]); b.c.push(tc.r * k, tc.g * k, tc.b * k); });
+    const b = buf(m), o = b.p.length / 3, e = X.elements, w = pts.map((p) => [e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12], e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14]]), C = rgb[col] || (tc.set(col), rgb[col] = [tc.r, tc.g, tc.b]), k = 1 - rnd() * vary; let N = null;
+    if (!normals) { const ax = w[1][0] - w[0][0], ay = w[1][1] - w[0][1], az = w[1][2] - w[0][2], bx2 = w[2][0] - w[0][0], by = w[2][1] - w[0][1], bz = w[2][2] - w[0][2], nx = ay * bz - az * by, ny = az * bx2 - ax * bz, nz = ax * by - ay * bx2, l = Math.hypot(nx, ny, nz) || 1; N = [nx / l, ny / l, nz / l]; }
+    for (let i = 0; i < w.length; i++) { const p = w[i]; b.p.push(p[0], p[1], p[2]); if (normals) { v.set(normals[i][0], normals[i][1], normals[i][2]).transformDirection(X); b.n.push(v.x, v.y, v.z); } else b.n.push(N[0], N[1], N[2]); b.u.push(uvs[i][0], uvs[i][1]); b.c.push(C[0] * k, C[1] * k, C[2] * k); }
     for (let i = 2; i < w.length; i++) b.i.push(o, o + i - 1, o + i);
   }
   const F = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
@@ -107,10 +107,10 @@ window.DSAT_TOWN = { install(ctx) {
     tube('wood', [0, -0.2, 0], [0.15 * s, h, 0], 0.24 * s, 0.17 * s, bark, 8);
     for (let k = 0; k < 6; k++) { const a = k * 1.05 + rnd() * 0.5, r = rr(1.3, 2.1) * s, e = [0.15 * s + Math.cos(a) * r, h + rr(0.7, 1.7) * s, Math.sin(a) * r]; tube('wood', [0.15 * s, h - 0.15, 0], e, 0.11 * s, 0.045 * s, bark, 5); leaves(m, e[0], e[1] + 0.25 * s, e[2], 1.2 * s, kind === 'sakura' ? 26 : 20, 0.62 * s, cols, kind === 'pine' ? 0.4 : 0.75); }
     leaves(m, 0.15 * s, h + 2 * s, 0, 1.4 * s, 26, 0.66 * s, cols);
-    if (kind === 'orange') for (let k = 0; k < 34; k++) { const a = rnd() * 6.3, r = rr(1.3, 2.7) * s; ball('paint', Math.cos(a) * r, h + rr(0.1, 2.6) * s, Math.sin(a) * r, 0.11, '#f28a1c', 1, 6); }
+    if (kind === 'orange') for (let k = 0; k < 34; k++) { const a = rnd() * 6.3, r = rr(1.3, 2.7) * s; ball('paint', Math.cos(a) * r, h + rr(0.1, 2.6) * s, Math.sin(a) * r, 0.12, '#f28a1c', 1, 4); }
     solid(x, z, 0.6, 0.6, y + 3);
   }
-  function pot(x, y, z, s = 1) { const c = pk(['#b5623c', '#a9552f', '#2f5f8f', '#e6dfd0', '#5f8f6a', '#c98a5a']); tube('paint', [x, y, z], [x, y + 0.3 * s, z], 0.13 * s, 0.19 * s, c, 8, true); leaves('leaf', x, y + 0.48 * s, z, 0.2 * s, 7, 0.17 * s, GREEN, 1); const f = pk(['#e23b3b', '#ff7fa5', '#ffffff', '#ffcf3b', null]); if (f) for (let k = 0; k < 6; k++) ball('paint', x + rr(-0.2, 0.2) * s, y + rr(0.5, 0.75) * s, z + rr(-0.2, 0.2) * s, 0.045 * s, f, 1, 5); }
+  function pot(x, y, z, s = 1) { const c = pk(['#b5623c', '#a9552f', '#2f5f8f', '#e6dfd0', '#5f8f6a', '#c98a5a']); tube('paint', [x, y, z], [x, y + 0.3 * s, z], 0.13 * s, 0.19 * s, c, 6); leaves('leaf', x, y + 0.46 * s, z, 0.2 * s, 6, 0.17 * s, GREEN, 1); const f = pk(['#e23b3b', '#ff7fa5', '#ffffff', '#ffcf3b', null]); if (f) leaves('blossom', x, y + 0.62 * s, z, 0.17 * s, 4, 0.13 * s, [f], 1); }
   function tufts(x0, z0, x1, z1, n, cols = GREEN, h = 0.4, y = 0) { X.identity(); for (let i = 0; i < n; i++) { const x = rr(x0, x1), z = rr(z0, z1), a = rnd() * 3.14, s = h * rr(0.6, 1.3), c = Math.cos(a) * s, d = Math.sin(a) * s; poly('tuft', [[x - c, y - 0.03, z - d], [x + c, y - 0.03, z + d], [x + c, y + s, z + d], [x - c, y + s, z - d]], [[0, 0], [1, 0], [1, 1], [0, 1]], pk(cols), [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]], 0.15); } }
 
   /* ---------- houses: front faces local +z ---------- */
