@@ -63,7 +63,7 @@ window.DSAT_TOWN = { install(ctx) {
   const MT = {
     wood: std(TX.wood, 2.2), plaster: std(TX.plaster, 1.5, { roughness: 0.92 }), tile: std(TX.tile, 2.6, { roughness: 0.55, metalness: 0.1 }), stone: std(TX.stone, 2.6, { roughness: 0.95 }), block: std(TX.block, 2, { roughness: 0.95 }), brick: std(TX.brick, 1.6, { roughness: 0.35 }),
     asphalt: std(TX.asphalt, 1.6, { roughness: 0.93 }), pave: std(TX.pave, 1.6, { roughness: 0.85 }), dirt: std(TX.dirt, 1.6, { roughness: 1 }), grass: std(TX.grass, 1.6, { roughness: 1 }),
-    paint: std(TX.plain, 0, { roughness: 0.5 }), metal: std(TX.plain, 0, { roughness: 0.35, metalness: 0.7 }), glass: std(TX.plain, 0, { roughness: 0.06, metalness: 0.55, envMapIntensity: 1.5 }), lit: std(TX.plain, 0, { roughness: 0.2, emissive: 0xffc070, emissiveIntensity: 0 }), glow: new T.MeshBasicMaterial({ vertexColors: true }),
+    paint: std(TX.plain, 0, { roughness: 0.5 }), metal: std(TX.plain, 0, { roughness: 0.35, metalness: 0.7 }), glass: std(TX.plain, 0, { roughness: 0.06, metalness: 0.55, envMapIntensity: 1.5 }), lit: std(TX.plain, 0, { roughness: 0.2, emissive: 0xffc070, emissiveIntensity: 0 }), glow: new T.MeshBasicMaterial({ vertexColors: true }), haze: new T.MeshBasicMaterial({ vertexColors: true }),
     leaf: card('leaf'), blossom: card('blossom', { emissive: 0x3a2229, emissiveIntensity: 0.5 }), tuft: card('tuft'),
     sign: new T.MeshStandardMaterial({ map: wrap(AT, true), alphaTest: 0.35, vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
   };
@@ -217,10 +217,10 @@ window.DSAT_TOWN = { install(ctx) {
   for (const [x, c] of [[486, '#3f7fb5'], [500, '#c9793a'], [640, '#4d9a78']]) { at(x, 336, 0, QY); for (let i = 0; i < 5; i++) { bx('paint', (i % 3) * 0.95, 0.22 + (i > 2 ? 0.44 : 0), 0, 0.88, 0.4, 0.6, c); bx('paint', (i % 3) * 0.95, 0.4 + (i > 2 ? 0.44 : 0), 0, 0.7, 0.03, 0.45, '#222'); } solid(x + 0.95, 336, 2.9, 0.7, QY + 0.9); }
   for (const x of [476, 512, 552, 590, 630]) { at(x, 326, Math.PI, QY); for (let i = 0; i < 3; i++) bx('wood', 0, 0.45, -0.18 + i * 0.18, 1.9, 0.06, 0.15, '#8a6a48'); for (const s of [-0.75, 0.75]) bx('stone', s, 0.21, 0, 0.16, 0.42, 0.5, '#8d897f'); solid(x, 326, 1.9, 0.6, QY + 0.5); }
   X.identity(); bx('stone', 640, 0.2, 420, 170, 2.2, 5, '#8d897f'); bx('plaster', 562, 3.4, 420, 1.8, 5, 1.8, '#f4f4f0'); bx('glow', 562, 6.2, 420, 1, 0.7, 1, '#ff4b3a'); // breakwater + light
-  for (const [x, z, w, h] of [[500, 760, 150, 46], [620, 800, 210, 70], [380, 790, 120, 34]]) { const n = 16; for (let i = 0; i < n; i++) { const y = (k) => h * Math.pow(Math.sin((k / n) * Math.PI), 1.6) * (0.85 + 0.15 * Math.sin(k * 2.1)); const xa = x - w + (i / n) * 2 * w, xb = x - w + ((i + 1) / n) * 2 * w; poly('glow', [[xb, -2, z], [xa, -2, z], [xa, y(i), z], [xb, y(i + 1), z]], [[0, 0], [1, 0], [1, 1], [0, 1]], '#9fb4c2', null, 0); } }
+  for (const [x, z, w, h] of [[500, 760, 150, 46], [620, 800, 210, 70], [380, 790, 120, 34]]) { const n = 16; for (let i = 0; i < n; i++) { const y = (k) => h * Math.pow(Math.sin((k / n) * Math.PI), 1.6) * (0.85 + 0.15 * Math.sin(k * 2.1)); const xa = x - w + (i / n) * 2 * w, xb = x - w + ((i + 1) / n) * 2 * w; poly('haze', [[xb, -2, z], [xa, -2, z], [xa, y(i), z], [xb, y(i + 1), z]], [[0, 0], [1, 0], [1, 1], [0, 1]], '#9fb4c2', null, 0); } }
 
   /* ---------- pack ---------- */
-  function flush(parent, shadows = true) { for (const k in bufs) { const b = bufs[k], q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); q.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); q.setIndex(b.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); const m = new T.Mesh(q, MT[k]); m.castShadow = shadows && !/asphalt|pave|dirt|grass|glow|sign|tuft/.test(k); m.receiveShadow = k !== 'glow'; m.name = 'town-' + k; parent.add(m); stats.tris += b.i.length / 3; } bufs = {}; X = new T.Matrix4(); }
+  function flush(parent, shadows = true) { for (const k in bufs) { const b = bufs[k], q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); q.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); q.setIndex(b.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); const m = new T.Mesh(q, MT[k]); m.castShadow = shadows && !/asphalt|pave|dirt|grass|glow|haze|sign|tuft/.test(k); m.receiveShadow = k !== 'glow'; m.name = 'town-' + k; parent.add(m); stats.tris += b.i.length / 3; } bufs = {}; X = new T.Matrix4(); }
   const stats = { tris: 0 }; flush(group);
   { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); group.add(new T.LineSegments(q, new T.LineBasicMaterial({ color: 0x15171a }))); }
 
@@ -285,7 +285,7 @@ window.DSAT_TOWN = { install(ctx) {
   function update(dt) {
     camera.getWorldPosition(_c); const room = !!ctx.curHouse(), P = ctx.P(), ref = P.car ? P.car.pos : P.pos, near = !room && Math.hypot(_c.x - 545, _c.z - 245) < 430; group.visible = near;
     if (!near) { if (folkOn) folkOut(); return; }
-    const night = ctx.night(), lit = clamp((night - 0.25) / 0.5, 0, 1); MT.lit.emissiveIntensity = 0.03 + lit * 0.85; MT.glow.color.setScalar(0.62 + lit * 0.5);
+    const night = ctx.night(), lit = clamp((night - 0.25) / 0.5, 0, 1); MT.lit.emissiveIntensity = 0.03 + lit * 0.85; MT.glow.color.setScalar(0.62 + lit * 0.5); MT.haze.color.setScalar(1 - night * 0.85);
     const d = Math.hypot(ref.x - 560, ref.z - 240); if (!folkOn && d < 190) folkIn(); else if (folkOn && d > 250) folkOut();
     for (const p of folk) {
       if (p.state === 'flee' && (p.calm = (p.calm || 0) + dt) > 5 || p.state === 'return' || p.state === 'walk') { p.state = 'post'; p.calm = 0; } if (p.state !== 'post') continue;
