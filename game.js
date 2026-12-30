@@ -6483,6 +6483,7 @@ function autoTune(now) {
     tuneSlow++;
     if (FX.level > 1 && resScale <= 0.8) FX.level = 1;   // drop planar reflection + half the fog steps before anything else
     else if (resScale > 0.65) { resScale = Math.max(0.6, resScale - 0.1); applyRes(); }
+    else if (SET.gfx === 'high') { /* the player asked for the full look: never switch the effects off */ }
     else if (!autoBloomOff) autoBloomOff = true;
     else if (tuneSlow > 4 && PED_N > 18) { PED_N = 18; TRAFFIC_N = 14; LOD_FAR = 60; }
     else if (renderer.shadowMap.enabled && tuneSlow > 6) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
@@ -6523,7 +6524,7 @@ loadAll();
 try {
   if (window.DSAT_GFX) {
     const gctx = { T, scene, camera, renderer, sky, skyMat, sun, headSpot, volFogMat, gradeMat, REFL, bloom, WX, STYLES, blockers, lampSpots, groundY, rebuildEnv, tfbm, wetRoughTex,
-      night: () => night, curHouse: () => curHouse, lowGfx: () => lowGfx, onClose: (err) => { last = performance.now(); for (const k in keys) keys[k] = false; fireHeld = aimHeld = false; if (err) toast(err, 4); uiClosed(); },
+      night: () => night, curHouse: () => curHouse, lowGfx: () => lowGfx, quality: () => (lowGfx ? 0 : !fxActive() ? 35 : FX.level > 1 ? 260 : 110), onClose: (err) => { last = performance.now(); for (const k in keys) keys[k] = false; fireHeld = aimHeld = false; if (err) toast(err, 4); uiClosed(); },
       mats: { asphalt: asphalt.material, walk: walkMat, sand: sand.material, buildings: buildingMats, palmLeaf: palmParts.leaf, grass: [groundMesh.material], wood: [], concrete: [] } };
     const seen = new Set([groundMesh.material]);
     scene.traverse((o) => { const m = o.material; if (!m || Array.isArray(m) || seen.has(m) || !m.map) return; seen.add(m); if (m.map === parkGrassTex) gctx.mats.grass.push(m); else if (m.map === woodTex) gctx.mats.wood.push(m); else if (m.map === concreteTex) gctx.mats.concrete.push(m); });
