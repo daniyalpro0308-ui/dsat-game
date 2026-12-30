@@ -444,12 +444,12 @@ const gradeMat = new T.ShaderMaterial({
   fragmentShader: `
     uniform sampler2D tColor, tDepth; uniform vec2 res; uniform float near, far, focus, dof, time, night, exposure, lens, gradeK; varying vec2 vUv;
     vec2 drops(vec2 p){ vec2 o = vec2(0.0); for (int l = 0; l < 2; l++) { vec2 g = p * vec2(res.x / res.y, 1.0) * (l == 0 ? 7.0 : 13.0) + float(l) * 3.7, c = floor(g); vec3 r = fract(sin(vec3(dot(c, vec2(12.9, 78.2)), dot(c, vec2(39.3, 11.1)), dot(c, vec2(73.1, 52.2)))) * 43758.5453);
-      float a = fract(time * 0.12 + r.z); vec2 d = fract(g) - 0.25 - 0.5 * r.xy; d.y += a * a * 0.15; float m = smoothstep(0.17, 0.05, length(d)) * step(0.62, r.x) * (1.0 - a); o += d * m; } return o; }
+      float a = fract(time * 0.12 + r.z); vec2 d = fract(g) - 0.25 - 0.5 * r.xy; d.y += a * a * 0.15; float m = smoothstep(0.17, 0.05, length(d)) * step(0.78, r.x) * (1.0 - a); o += d * m; } return o; }
     float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
     float coc(float z){ float px = res.y / 1080.0; return dof * px * (smoothstep(focus + 30.0, focus + 420.0, z) * 6.5 + smoothstep(focus * 0.45, 0.4, z) * 9.0); }
     vec3 shoulder(vec3 x){ return mix(x, 0.8 + 0.2 * (1.0 - exp(-(x - 0.8) / 0.2)), step(0.8, x)); }
     void main(){
-      vec2 uv0 = lens > 0.01 ? clamp(vUv - drops(vUv) * lens * 0.9, 0.001, 0.999) : vUv;
+      vec2 uv0 = lens > 0.01 ? clamp(vUv - drops(vUv) * lens * 0.55, 0.001, 0.999) : vUv;
       float zc = lin(texture2D(tDepth, uv0).x), cc = coc(zc);
       vec3 acc = texture2D(tColor, uv0).rgb; float ws = 1.0;
       if (cc > 0.6) for (int i = 0; i < 24; i++) {           // depth-aware golden-angle bokeh gather
