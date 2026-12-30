@@ -218,7 +218,7 @@ window.DSAT_GFX = { install(ctx) {
   function update(dt) {
     const wx = ctx.WX, night = ctx.night(), inside = !!ctx.curHouse(), low = ctx.lowGfx();
     if ((lampT -= dt) <= 0) { lampT = 0.25; const L = nearestLamps(lampU.length, 22); L.forEach((l, i) => lampU[i].set(l.x, l.y, l.z)); }
-    const s = clamp((night - 0.3) / 0.5, 0, 1); ctx.volFogMat.uniforms.lampCol.value.setRGB(1, 0.74, 0.42).multiplyScalar(s * 0.055 * (1 + wx.fog * 3 + wx.rain * 1.6) * OPT.fog);
+    const s = clamp((night - 0.3) / 0.5, 0, 1); ctx.volFogMat.uniforms.lampCol.value.setRGB(1, 0.74, 0.42).multiplyScalar(s * 0.045 * (1 + wx.fog * 0.8 + wx.rain * 0.2) * OPT.fog);
     ctx.REFL.rt.value = performance.now() / 1000; ctx.gradeMat.uniforms.lens.value = inside ? 0 : clamp(wx.rain * 1.3 - 0.3, 0, 1);
     if ((envT -= dt) <= 0) { envT = 2; const c = wx.cloud + wx.rain; if (Math.abs(c - envC) > 0.18) { envC = c; ctx.rebuildEnv(); } }   // reflections follow the weather, not only the time of day
     if (built && (cullT -= dt) <= 0) { cullT = 0.4; cullDetails(); }
