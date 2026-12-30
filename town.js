@@ -7,7 +7,7 @@ window.DSAT_TOWN = { install(ctx) {
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pk = (a) => a[(rnd() * a.length) | 0];
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const SX = 530, RZ = 262, AZ = 222, LZ = 202, QY = 0.6, QZ = 314, EDGE = 343, X0 = 300, X1 = 672, Z0 = 146, QX = 452;
-  const inside = (x, z) => x > X0 && x < X1 && z > Z0 && z < EDGE - 0.5 && !(x < 440 && z > 300);
+  const inside = (x, z) => x > X0 && x < X1 && z > Z0 && z < EDGE - 0.5 && !(x < 440 && z > 300) || (ctx.extra ? ctx.extra(x, z) : false);
   const height = (x, z) => (x < QX || x > X1 + 6 || z < QZ - 8 || z > EDGE ? null : QY * clamp((z - QZ + 8) / 8, 0, 1));
 
   /* ---------- textures: near-white, tinted by vertex colour; the normal map comes from the brightness ---------- */
@@ -45,8 +45,8 @@ window.DSAT_TOWN = { install(ctx) {
     return wrap(c, true);
   }
   // one picture that holds every sign and road marking
-  const AT = cv(1024, 1024), ax = AT.getContext('2d'), SG = {}; let ay = 0;
-  function sign(name, h, bg, fn) { ax.save(); ax.beginPath(); ax.rect(0, ay, 1024, h); ax.clip(); ax.translate(0, ay); if (bg) { ax.fillStyle = bg; ax.fillRect(0, 0, 1024, h); } ax.textAlign = 'center'; ax.textBaseline = 'middle'; fn(ax, h); ax.restore(); SG[name] = [0, 1 - (ay + h - 1) / 1024, 1, 1 - (ay + 1) / 1024]; ay += h; }
+  const AT = cv(1024, 2048), ax = AT.getContext('2d'), SG = {}; let ay = 0;
+  function sign(name, h, bg, fn) { ax.save(); ax.beginPath(); ax.rect(0, ay, 1024, h); ax.clip(); ax.translate(0, ay); if (bg) { ax.fillStyle = bg; ax.fillRect(0, 0, 1024, h); } ax.textAlign = 'center'; ax.textBaseline = 'middle'; fn(ax, h); ax.restore(); SG[name] = [0, 1 - (ay + h - 1) / 2048, 1, 1 - (ay + 1) / 2048]; ay += h; }
   const JP = '"Yu Gothic","Meiryo","Hiragino Sans","Noto Sans JP",sans-serif', txt = (x, s, px, X, Y, c, w = 700) => { x.font = `${w} ${px}px ${JP}`; x.fillStyle = c; x.fillText(s, X, Y); };
   sign('flower', 150, '#f4f0e6', (x, h) => { x.strokeStyle = '#3d7a4a'; x.lineWidth = 8; x.strokeRect(8, 8, 1008, h - 16); for (let k = 0; k < 5; k++) { x.fillStyle = '#e2607c'; x.beginPath(); x.arc(150 + Math.cos(k * 1.2566) * 24, 75 + Math.sin(k * 1.2566) * 24, 18, 0, 6.3); x.fill(); } txt(x, '花屋 さくら', 86, 570, 80, '#2f5f3b'); });
   sign('cafe', 130, '#3a2417', (x, h) => txt(x, '喫茶 ダニ  CAFE', 78, 512, h / 2 + 4, '#f3d9a4'));
@@ -55,6 +55,9 @@ window.DSAT_TOWN = { install(ctx) {
   sign('shop', 110, '#b3352b', (x, h) => txt(x, 'たばこ・お菓子', 72, 512, h / 2 + 4, '#ffffff'));
   sign('train', 60, '#e9e2c8', (x, h) => { for (let i = 0; i < 4; i++) txt(x, 'D S A T', 34, 128 + i * 256, h / 2 + 2, '#1f6b48'); });
   sign('caution', 80, '#f3c21c', (x, h) => txt(x, '踏切注意', 60, 512, h / 2 + 4, '#111111', 900));
+  sign('prison', 120, '#2b2f33', (x, h) => { x.fillStyle = '#e0b62c'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, h - 8, 1024, 8); txt(x, 'LOS AZULES STATE PRISON', 68, 512, h / 2 + 4, '#f2f0e8', 800); });
+  sign('police', 118, '#1f4fa8', (x, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1024, 7); x.fillRect(0, h - 7, 1024, 7); txt(x, '★ POLICE DEPARTMENT ★', 72, 512, h / 2 + 4, '#ffffff', 800); });
+  sign('blockA', 110, '#d8d3c4', (x, h) => txt(x, 'A - BLOCK', 88, 512, h / 2 + 4, '#2b2f33', 800)); sign('blockB', 110, '#d8d3c4', (x, h) => txt(x, 'B - BLOCK', 88, 512, h / 2 + 4, '#2b2f33', 800));
   sign('stop', 170, null, (x, h) => { x.scale(1, 1); txt(x, '止まれ', 165, 512, h / 2 + 6, '#f2f2ee', 900); });
   sign('manhole', 60, null, (x) => { x.save(); x.scale(1024 / 60, 1); x.fillStyle = '#4a4b4d'; x.beginPath(); x.arc(30, 30, 29, 0, 6.3); x.fill(); x.strokeStyle = '#1d1e20'; x.lineWidth = 2; for (const r of [26, 18, 10]) { x.beginPath(); x.arc(30, 30, r, 0, 6.3); x.stroke(); } for (let k = 0; k < 12; k++) { x.beginPath(); x.moveTo(30, 30); x.lineTo(30 + Math.cos(k * 0.5236) * 26, 30 + Math.sin(k * 0.5236) * 26); x.stroke(); } x.restore(); });
 
@@ -67,6 +70,7 @@ window.DSAT_TOWN = { install(ctx) {
     leaf: card('leaf'), blossom: card('blossom', { emissive: 0x3a2229, emissiveIntensity: 0.5 }), tuft: card('tuft'),
     sign: new T.MeshStandardMaterial({ map: wrap(AT, true), alphaTest: 0.35, vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
   };
+  { const c = cv(64, 64), x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; for (const s of [0, 32, 64, -32]) { x.beginPath(); x.moveTo(s, 0); x.lineTo(s + 64, 64); x.moveTo(s + 32, 0); x.lineTo(s - 32, 64); x.stroke(); } MT.fence = new T.MeshStandardMaterial({ map: wrap(c), alphaTest: 0.4, side: T.DoubleSide, vertexColors: true, roughness: 0.5, metalness: 0.4 }); }
   const SIZE = { wood: 1.6, plaster: 4, tile: 2, stone: 3, block: 3.2, brick: 1.3, asphalt: 9, pave: 6.4, dirt: 4, grass: 3.5 };
 
   /* ---------- mesh builder ---------- */
@@ -220,7 +224,7 @@ window.DSAT_TOWN = { install(ctx) {
   for (const [x, z, w, h] of [[500, 760, 150, 46], [620, 800, 210, 70], [380, 790, 120, 34]]) { const n = 16; for (let i = 0; i < n; i++) { const y = (k) => h * Math.pow(Math.sin((k / n) * Math.PI), 1.6) * (0.85 + 0.15 * Math.sin(k * 2.1)); const xa = x - w + (i / n) * 2 * w, xb = x - w + ((i + 1) / n) * 2 * w; poly('haze', [[xb, -2, z], [xa, -2, z], [xa, y(i), z], [xb, y(i + 1), z]], [[0, 0], [1, 0], [1, 1], [0, 1]], '#9fb4c2', null, 0); } }
 
   /* ---------- pack ---------- */
-  function flush(parent, shadows = true) { for (const k in bufs) { const b = bufs[k], q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); q.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); q.setIndex(b.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); const m = new T.Mesh(q, MT[k]); m.castShadow = shadows && !/asphalt|pave|dirt|grass|glow|haze|sign|tuft/.test(k); m.receiveShadow = k !== 'glow'; m.name = 'town-' + k; parent.add(m); stats.tris += b.i.length / 3; } bufs = {}; X = new T.Matrix4(); }
+  function flush(parent, shadows = true) { for (const k in bufs) { const b = bufs[k], q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); q.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); q.setIndex(b.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); const m = new T.Mesh(q, MT[k]); m.castShadow = shadows && !/asphalt|pave|dirt|grass|glow|haze|sign|tuft|fence/.test(k); m.receiveShadow = k !== 'glow'; m.name = 'town-' + k; parent.add(m); stats.tris += b.i.length / 3; } bufs = {}; X = new T.Matrix4(); }
   const stats = { tris: 0 }; flush(group);
   { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); group.add(new T.LineSegments(q, new T.LineBasicMaterial({ color: 0x15171a }))); }
 
@@ -283,7 +287,7 @@ window.DSAT_TOWN = { install(ctx) {
   /* ---------- per frame ---------- */
   const S = { t: 18, x: 0, dir: 1, run: false, gate: 0, bell: 0, blink: 0 }, _c = new T.Vector3(); let lastHit = 0;
   function update(dt) {
-    camera.getWorldPosition(_c); const room = !!ctx.curHouse(), P = ctx.P(), ref = P.car ? P.car.pos : P.pos, near = !room && Math.hypot(_c.x - 545, _c.z - 245) < 430; group.visible = near;
+    camera.getWorldPosition(_c); const room = !!ctx.curHouse(), P = ctx.P(), ref = P.car ? P.car.pos : P.pos, near = !room && Math.hypot(_c.x - 545, _c.z - 245) < 430; group.visible = near; { const n0 = ctx.night(), l0 = clamp((n0 - 0.25) / 0.5, 0, 1); MT.lit.emissiveIntensity = 0.03 + l0 * 0.85; MT.glow.color.setScalar(0.62 + l0 * 0.5); }
     if (!near) { if (folkOn) folkOut(); return; }
     const night = ctx.night(), lit = clamp((night - 0.25) / 0.5, 0, 1); MT.lit.emissiveIntensity = 0.03 + lit * 0.85; MT.glow.color.setScalar(0.62 + lit * 0.5); MT.haze.color.setScalar(1 - night * 0.85);
     const d = Math.hypot(ref.x - 560, ref.z - 240); if (!folkOn && d < 190) folkIn(); else if (folkOn && d > 250) folkOut();
@@ -308,5 +312,6 @@ window.DSAT_TOWN = { install(ctx) {
     for (let i = 0; i < PN; i++) { const o = i * 3; if (pp[o + 1] < 0 || Math.abs(pp[o] - _c.x) > 24 || Math.abs(pp[o + 2] - _c.z) > 24) { pp[o] = _c.x + (Math.random() - 0.5) * 44; pp[o + 1] = Math.random() * 9; pp[o + 2] = _c.z + (Math.random() - 0.5) * 44; } pp[o] += (0.5 + Math.sin(t + ps[i]) * 0.5) * dt; pp[o + 1] -= (0.55 + ps[i] * 0.06) * dt; pp[o + 2] += Math.cos(t * 0.8 + ps[i]) * 0.5 * dt; }
     petals.visible = _c.x > 430; pg.attributes.position.needsUpdate = true;
   }
-  return { update, inside, height, group, cafe, stats, state: S, spawn: [SX - 1.5, 296] };
+  const kit = { bx, tube, ball, flat, sgn, at, flush, poly, leaves, solid, rnd, rr };
+  return { kit, update, inside, height, group, cafe, stats, state: S, spawn: [SX - 1.5, 296] };
 } };
