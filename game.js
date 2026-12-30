@@ -4448,7 +4448,7 @@ const JUMP_LINES = [[25, 100], [45, 300], [60, 600], [75, 1000]], JUMP_COLORS = 
 {
   const stripe = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f1c40f'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 8, 0); x.lineTo(i + 72, 64); x.lineTo(i + 64, 64); x.fill(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 4); return t; })();
   const rampMat = new T.MeshStandardMaterial({ map: stripe, roughness: 0.6, metalness: 0.2 }), sideMat = M(0x3a3f46, { metalness: 0.6 });
-  const spots = [[node(1) + 20, HALF + 25, Math.PI / 2], [node(7) - 20, HALF + 22, -Math.PI / 2], [-60, -322, Math.PI], [60, -322, Math.PI], [node(0) - 35, -60, Math.PI], [node(8) + 35, 60, 0]];
+  const spots = [[node(1) + 20, HALF + 25, Math.PI / 2], [node(7) - 20, HALF + 22, -Math.PI / 2], [-60, -322, Math.PI], [60, -322, Math.PI], [node(0) - 35, -60, Math.PI], [node(0) - 35, 60, 0]];
   for (const [x, z, a] of spots) {
     const L = 10, Wd = 5, H = 2.4, dx = Math.sin(a), dz = Math.cos(a);
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = a; scene.add(g);
