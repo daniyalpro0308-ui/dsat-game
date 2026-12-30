@@ -56,11 +56,11 @@ def run(key, rel, tint):
         if n > 6000:
             m = o.modifiers.new('d', 'DECIMATE'); m.ratio = 6000 / n; bpy.context.view_layer.objects.active = o; o.modifiers.move(len(o.modifiers) - 1, 0); bpy.ops.object.modifier_apply(modifier='d')
         for i, mt in enumerate(o.data.materials):
-            low = mt.name.lower(); part = 'opacity' if 'opac' in low else 'head' if 'head' in low else 'body'
+            low = mt.name.lower(); part = next((p for p in ('opacity', 'head', 'equipment', 'pistol', 'hat') if p in low), 'body')
             src = pick(part) or pick('body')
             mt = bpy.data.materials.new(part); o.data.materials[i] = mt; mt.use_nodes = True
             nt = mt.node_tree; bsdf = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage')
-            t.image = bpy.data.images.load(texture(src, 256 if part == 'opacity' else 512, f'{key}_{part}', tint if part == 'body' else None, part == 'opacity'))
+            t.image = bpy.data.images.load(texture(src, 512 if part in ('body', 'head') else 256, f'{key}_{part}', tint if part == 'body' else None, part == 'opacity'))
             nt.links.new(t.outputs['Color'], bsdf.inputs['Base Color']); bsdf.inputs['Roughness'].default_value = 0.75; bsdf.inputs['Metallic'].default_value = 0
             if part == 'opacity': nt.links.new(t.outputs['Alpha'], bsdf.inputs['Alpha'])
     bpy.ops.export_scene.gltf(filepath='dl/out.glb', export_format='GLB', export_animations=False, export_skins=True, export_morph=False, export_image_format='AUTO', export_tangents=False)
@@ -73,4 +73,4 @@ for j in JOBS:
     try: run(*j)
     except Exception as e: bad += 1; print('  FAILED', j[0], repr(e), flush=True)
 open('lib/rb/LICENSE.txt', 'w').write('People: Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox\n\n' + urllib.request.urlopen('https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/LICENSE.md').read().decode())
-sys.exit(1 if bad > 3 else 0)
+sys.stdout.flush(); os._exit(1 if bad > 3 else 0)  # skips a crash in Blender's shutdown
