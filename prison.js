@@ -38,10 +38,10 @@ window.DSAT_PRISON = { install(ctx, kit) {
 
   /* ---------- police station front (the old building stays, this goes over it) ---------- */
   const hq = new T.Group(), px = ctx.police[0], pz = ctx.police[1] - 9.1; hq.name = 'police-front'; at(px, pz, Math.PI);
-  bx('stone', 0, 0.45, 2.6, 24, 0.3, 5.4, '#a9a69c'); for (let i = 0; i < 3; i++) bx('stone', 0, 0.38 - i * 0.02, 5.4 + i * 0.4, 18 - i, 0.28 - i * 0.08, 0.5, '#bdb9ae'); for (const s of [-10.5, -6.6, 6.6, 10.5]) { bx('stone', s, 4.4, 4.2, 1.1, 7.8, 1.1, '#c9c4b6'); bx('stone', s, 0.9, 4.2, 1.5, 0.7, 1.5, '#a9a69c'); solid(px - s, pz - 4.2, 1.1, 1.1, 8); }
+  bx('stone', 0, 0.45, 2.6, 24, 0.3, 5.4, '#a9a69c'); for (let i = 0; i < 3; i++) bx('stone', 0, 0.38 - i * 0.02, 5.4 + i * 0.4, 18 - i, 0.28 - i * 0.08, 0.5, '#bdb9ae'); for (const s of [-10.5, -6.6, 6.6, 10.5]) { bx('plaster', s, 4.4, 4.2, 1.1, 7.8, 1.1, '#e4e0d4'); bx('stone', s, 0.9, 4.2, 1.5, 0.7, 1.5, '#a9a69c'); solid(px - s, pz - 4.2, 1.1, 1.1, 8); }
   bx('plaster', 0, 8.6, 2.6, 24, 1.3, 5.6, '#d5d0c2'); bx('paint', 0, 8.6, 5.43, 24.1, 0.5, 0.06, '#1f4fa8'); sgn('police', 0, 10.4, 5.2, 13, 1.5); bx('metal', 0, 9.5, 5.1, 13.4, 0.12, 0.2, '#50555a');
   bx('glass', 0, 3.6, 0.12, 12, 6, 0.12, '#1f2d38'); for (let i = 0; i <= 8; i++) bx('metal', -6 + i * 1.5, 3.6, 0.22, 0.1, 6, 0.14, '#c3c8cc'); for (const y of [0.7, 3, 4.8, 6.6]) bx('metal', 0, y, 0.22, 12, 0.1, 0.14, '#c3c8cc');
-  for (const s of [-1, 1]) { for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const x = s * (9.2 + i * 4), y = 2.6 + r * 3.9; bx('stone', x, y, 0.1, 3, 2.3, 0.24, '#bdb9ae'); bx(r + i & 1 ? 'lit' : 'glass', x, y, 0.2, 2.5, 1.8, 0.16, '#26343c'); bx('metal', x, y, 0.3, 0.07, 1.8, 0.06, '#c3c8cc'); } tube('metal', [s * 4.4, 0.5, 4.6], [s * 4.4, 2.5, 4.6], 0.07, 0.06, '#23272b', 8); ball('glow', s * 4.4, 2.75, 4.6, 0.3, '#7fb2ff'); }
+  for (const s of [-1, 1]) { for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) { const x = s * (9.2 + i * 4), y = 2.6 + r * 3.9; bx('plaster', x, y, 0.1, 3, 2.3, 0.24, '#d8d4c8'); bx(r + i & 1 ? 'lit' : 'glass', x, y, 0.2, 2.5, 1.8, 0.16, '#26343c'); bx('metal', x, y, 0.3, 0.07, 1.8, 0.06, '#c3c8cc'); } tube('metal', [s * 4.4, 0.5, 4.6], [s * 4.4, 2.5, 4.6], 0.07, 0.06, '#23272b', 8); ball('glow', s * 4.4, 2.75, 4.6, 0.3, '#7fb2ff'); }
   for (let i = 0; i < 9; i++) { tube('metal', [-14 + i * 3.5, 0.3, 11.4], [-14 + i * 3.5, 1.15, 11.4], 0.11, 0.11, '#50555a', 8, true); } for (let i = 0; i < 6; i++) bx('paint', -13 + i * 5.2, 0.32, 9.4, 0.12, 0.02, 3.4, '#f0efe9');
   tube('metal', [14, 14, -12], [14, 26, -12], 0.25, 0.08, '#8c9296', 8); for (let i = 0; i < 3; i++) tube('paint', [14, 20 + i * 1.6, -12], [14.5, 20.3 + i * 1.6, -11.5], 0.5, 0.65, '#e9ebec', 12, true); bx('metal', -9, 14.7, -14, 5, 1.6, 4, '#9aa1a5'); flush(hq); scene.add(hq);
 
@@ -53,7 +53,7 @@ window.DSAT_PRISON = { install(ctx, kit) {
   const c = new T.Vector3();
   function update(dt) {
     camera.getWorldPosition(c); const room = !!ctx.curHouse(), d = Math.hypot(c.x - 364, c.z - 71); group.visible = !room && d < 330; hq.visible = !room && Math.hypot(c.x - px, c.z - pz) < 300;
-    if (!on && !room && d < 120) { on = true; for (const [rb, x, z, f, k] of POSTS) man(rb, x, z, f, k); WALK.forEach((w, i) => man(i === 3 ? 'cop0' : i % 2 ? 'inf0' : 'inm0', w[0][0], w[0][1], 0, null, w)); }
+    if (!on && !room && d < 120 && ((window.RB && 'cop2' in window.RB) || performance.now() > 120000)) { on = true; for (const [rb, x, z, f, k] of POSTS) man(rb, x, z, f, k); WALK.forEach((w, i) => man(i === 3 ? 'cop0' : i % 2 ? 'inf0' : 'inm0', w[0][0], w[0][1], 0, null, w)); }
     else if (on && (room || d > 170)) { on = false; for (const p of crew) if (ctx.peds.includes(p)) ctx.removePed(p); crew.length = 0; }
     for (const p of crew) { if (p.state === 'flee' && (p.calm = (p.calm || 0) + dt) > 5 || p.state === 'return' || p.state === 'walk') { p.state = 'post'; p.calm = 0; } if (p.state !== 'post' || !p.path) continue; const [tx, tz] = p.path[p.to], dx = tx - p.pos.x, dz = tz - p.pos.z, l = Math.hypot(dx, dz); if (l < 0.4) { p.to = 1 - p.to; continue; } p.pos.x += (dx / l) * p.speed * dt; p.pos.z += (dz / l) * p.speed * dt; p.phase += dt * p.speed * 5.5; p.h.rotation.y = Math.atan2(dx, dz); ctx.animateHuman(p.h, p.phase, 0.55); }
   }
