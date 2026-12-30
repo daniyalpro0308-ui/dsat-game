@@ -292,11 +292,14 @@ const skyMat = new T.ShaderMaterial({
       col += sunColor * (pow(s, 900.0) * 6.0 * hdr + smoothstep(0.99986, 0.99993, s) * 9.0 * hdr + pow(s, 160.0) * 0.6 * hdr + pow(s, 12.0) * 0.28); // HDR sun: far brighter than 1.0, lights reflections + bloom
       float st = step(0.9975, hash(floor(d * 380.0))) * night * smoothstep(0.02, 0.25, d.y);
       col += vec3(st) * 0.9 * (1.0 - cloud);
+      float mo = max(dot(d, normalize(vec3(-sunDir.x, -sunDir.y, -sunDir.z + 0.36))), 0.0); // moon
+      col += night * (smoothstep(0.99972, 0.99982, mo) * vec3(1.5, 1.55, 1.7) + pow(mo, 500.0) * vec3(0.16, 0.18, 0.24)) * (1.0 - cloud * 0.8);
       if (d.y > 0.0) {
         vec2 uv = d.xz / (d.y + 0.12) * 1.4 + vec2(time * 0.012, time * 0.004);
         float n = fbm(uv);
         float c = smoothstep(1.0 - cloud * 0.95 - 0.12, 1.0 - cloud * 0.95 + 0.28, n) * smoothstep(0.0, 0.18, d.y);
         vec3 cc = mix(vec3(1.0, 0.98, 0.95), vec3(0.45, 0.48, 0.52), rain * 0.8 + cloud * 0.25) * (1.0 - night * 0.82);
+        cc *= mix(0.7, 1.1, clamp((n - fbm(uv + sunDir.xz * 0.3)) * 2.6 + 0.6, 0.0, 1.0)); // sunny side and shaded side of the clouds
         cc += sunColor * pow(max(dot(d, normalize(sunDir)), 0.0), 6.0) * 0.25;
         col = mix(col, cc, c * 0.9);
       }
@@ -324,6 +327,7 @@ function rebuildEnv() { const rt = pmrem.fromScene(envScene, 0.04); if (envRT) e
    -> bloom -> depth of field -> colour grading. FX.level: 2 = everything, 1 = no planar reflection + cheaper fog
    (the auto-tuner steps down to 1 before it turns the whole post chain off). */
 const FX = { level: 2, frame: 0 };
+let gfx = null, photo = null; // graphics.js and pathtracer.js, installed at the end of boot()
 // tileable value noise for procedural textures (wraps every `per` cells on both axes)
 function tnoise(x, y, per, seed) {
   const h = (a, b) => { a = ((a % per) + per) % per; b = ((b % per) + per) % per; let k = (a * 374761393 + b * 668265263 + seed * 1442695041) | 0; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967295; };
@@ -344,22 +348,31 @@ const wetRoughTex = (() => {
 })();
 // PLANAR REFLECTION: the scene rendered from a camera mirrored under the ground plane (y = 0)
 const reflRT = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType });
-const REFL = { tRefl: { value: reflRT.texture }, texM: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 0 }, tWetRough: { value: wetRoughTex } };
+const REFL = { tRefl: { value: reflRT.texture }, texM: { value: new T.Matrix4() }, reflOn: { value: 0 }, wet: { value: 0 }, tWetRough: { value: wetRoughTex }, rt: { value: 0 } };
+// expanding rings where rain drops land (two layers of cells, returns a slope)
+const RIPPLE_GLSL = `
+    vec2 ripple(vec2 p){ vec2 s = vec2(0.0); for (int l = 0; l < 2; l++) { vec2 q = p * (l == 0 ? 1.6 : 2.7) + float(l) * 7.3, c = floor(q); vec3 r = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)))) * 43758.5453);
+      vec2 d = fract(q) - 0.3 - 0.4 * r.xy; float a = fract(rt * 1.3 + r.z), k = length(d), w = k - a * 0.45; s += d / max(k, 0.01) * sin(clamp(w * 42.0, -3.1416, 3.1416)) * (1.0 - a) * smoothstep(0.5, 0.3, k); } return s; }
+`;
 function addReflection(mat, kind) { // kind 0 = road (roughness-mapped puddles), 1 = water (fresnel, wave distorted)
   mat.customProgramCacheKey = () => 'fxrefl' + kind;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, REFL);
     sh.vertexShader = 'varying vec3 vRWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vRWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    let f = 'uniform sampler2D tRefl, tWetRough; uniform mat4 texM; uniform float reflOn, wet; varying vec3 vRWP;\n' + sh.fragmentShader;
+    let f = 'uniform sampler2D tRefl, tWetRough; uniform mat4 texM; uniform float reflOn, wet, rt; varying vec3 vRWP;\n' + RIPPLE_GLSL + sh.fragmentShader;
     if (kind === 0) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       float rm = texture2D(tWetRough, vRWP.xz / 72.0).g;
       rm = mix(rm, rm * rm * 0.35, wet);                       // rain floods more of the road
       roughnessFactor = min(roughnessFactor, rm);
       float wetK = 1.0 - smoothstep(0.08, 0.6, roughnessFactor);
-      diffuseColor.rgb *= 1.0 - wetK * 0.45;                    // wet asphalt is darker`);
+      diffuseColor.rgb *= 1.0 - wetK * 0.45;                    // wet asphalt is darker`).replace('#include <normal_fragment_maps>', `vec3 flatN = normal;
+      #include <normal_fragment_maps>
+      normal = normalize(mix(normal, flatN, wetK));            // water fills the grain of the road
+      vec2 rip = wet > 0.02 && length(vViewPosition) < 45.0 ? ripple(vRWP.xz) * wet * wetK * (1.0 - length(vViewPosition) / 45.0) : vec2(0.0);
+      normal = normalize(normal + (viewMatrix * vec4(rip.x, 0.0, rip.y, 0.0)).xyz * 0.22);`);
     f = f.replace('#include <output_fragment>', `{
         vec4 rp = texM * vec4(vRWP, 1.0);
-        ${kind === 1 ? 'rp.xy += normal.xy * 0.035 * rp.w;' : ''}
+        ${kind === 1 ? 'rp.xy += normal.xy * 0.035 * rp.w;' : 'rp.xy += rip * 0.02 * rp.w;'}
         vec3 refl = texture2DProj(tRefl, rp).rgb;
         float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
         float k = ${kind === 1 ? '0.15 + 0.7 * fr' : 'pow(1.0 - roughnessFactor, 2.0) * (0.3 + 0.7 * fr)'};
@@ -391,10 +404,10 @@ const FXVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 const volFogMat = new T.ShaderMaterial({
   depthTest: false, depthWrite: false,
   uniforms: { tColor: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, projInv: { value: new T.Matrix4() }, camWorld: { value: new T.Matrix4() }, camPos: { value: new T.Vector3() },
-    sunDir: { value: new T.Vector3(0, 1, 0) }, fogCol: { value: new T.Color() }, sunCol: { value: new T.Color() }, time: { value: 0 }, density: { value: 0.0016 }, steps: { value: 20 } },
+    sunDir: { value: new T.Vector3(0, 1, 0) }, fogCol: { value: new T.Color() }, sunCol: { value: new T.Color() }, time: { value: 0 }, density: { value: 0.0016 }, steps: { value: 20 }, lamps: { value: Array.from({ length: 6 }, () => new T.Vector3(0, -999, 0)) }, lampCol: { value: new T.Color(0, 0, 0) } },
   vertexShader: FXVS,
   fragmentShader: `
-    uniform sampler2D tColor, tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform float time, density, steps; varying vec2 vUv;
+    uniform sampler2D tColor, tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform float time, density, steps; uniform vec3 lamps[6], lampCol; varying vec2 vUv;
     float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -416,34 +429,42 @@ const volFogMat = new T.ShaderMaterial({
         float dens = density * exp(-max(p.y, 0.0) * 0.045) * (0.2 + 1.6 * n * n);
         float e = exp(-dens * st); Sc += Tr * (1.0 - e) * light; Tr *= e;
       }
+      if (lampCol.r > 0.0) for (int i = 0; i < 6; i++) {          // light scattered by the mist around each lamp (closed form integral)
+        vec3 q = camPos - lamps[i]; float b = dot(rd, q), s = inversesqrt(max(dot(q, q) - b * b, 0.03));
+        Sc += lampCol * s * (atan((L + b) * s) - atan(b * s));
+      }
       gl_FragColor = vec4(col * Tr + Sc, 1.0);
     }`
 });
 // DEPTH OF FIELD + COLOUR GRADING (final pass to screen)
 const gradeMat = new T.ShaderMaterial({
   depthTest: false, depthWrite: false,
-  uniforms: { tColor: { value: null }, tDepth: { value: sceneRT.depthTexture }, res: { value: new T.Vector2(1, 1) }, near: { value: 0.1 }, far: { value: 1700 }, focus: { value: 8 }, dof: { value: 1 }, time: { value: 0 }, night: { value: 0 }, exposure: { value: 1 } },
+  uniforms: { tColor: { value: null }, tDepth: { value: sceneRT.depthTexture }, res: { value: new T.Vector2(1, 1) }, near: { value: 0.1 }, far: { value: 1700 }, focus: { value: 8 }, dof: { value: 1 }, time: { value: 0 }, night: { value: 0 }, exposure: { value: 1 }, lens: { value: 0 }, gradeK: { value: 1 } },
   vertexShader: FXVS,
   fragmentShader: `
-    uniform sampler2D tColor, tDepth; uniform vec2 res; uniform float near, far, focus, dof, time, night, exposure; varying vec2 vUv;
+    uniform sampler2D tColor, tDepth; uniform vec2 res; uniform float near, far, focus, dof, time, night, exposure, lens, gradeK; varying vec2 vUv;
+    vec2 drops(vec2 p){ vec2 o = vec2(0.0); for (int l = 0; l < 2; l++) { vec2 g = p * vec2(res.x / res.y, 1.0) * (l == 0 ? 7.0 : 13.0) + float(l) * 3.7, c = floor(g); vec3 r = fract(sin(vec3(dot(c, vec2(12.9, 78.2)), dot(c, vec2(39.3, 11.1)), dot(c, vec2(73.1, 52.2)))) * 43758.5453);
+      float a = fract(time * 0.12 + r.z); vec2 d = fract(g) - 0.25 - 0.5 * r.xy; d.y += a * a * 0.15; float m = smoothstep(0.17, 0.05, length(d)) * step(0.62, r.x) * (1.0 - a); o += d * m; } return o; }
     float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
     float coc(float z){ float px = res.y / 1080.0; return dof * px * (smoothstep(focus + 30.0, focus + 420.0, z) * 6.5 + smoothstep(focus * 0.45, 0.4, z) * 9.0); }
     vec3 shoulder(vec3 x){ return mix(x, 0.8 + 0.2 * (1.0 - exp(-(x - 0.8) / 0.2)), step(0.8, x)); }
     void main(){
-      float zc = lin(texture2D(tDepth, vUv).x), cc = coc(zc);
-      vec3 acc = texture2D(tColor, vUv).rgb; float ws = 1.0;
+      vec2 uv0 = lens > 0.01 ? clamp(vUv - drops(vUv) * lens * 0.9, 0.001, 0.999) : vUv;
+      float zc = lin(texture2D(tDepth, uv0).x), cc = coc(zc);
+      vec3 acc = texture2D(tColor, uv0).rgb; float ws = 1.0;
       if (cc > 0.6) for (int i = 0; i < 24; i++) {           // depth-aware golden-angle bokeh gather
         float fi = float(i), r = sqrt((fi + 0.5) / 24.0) * cc, a = fi * 2.39996;
-        vec2 uv = vUv + vec2(cos(a), sin(a)) * r / res;
+        vec2 uv = uv0 + vec2(cos(a), sin(a)) * r / res;
         float zs = lin(texture2D(tDepth, uv).x), w = zs >= zc * 0.97 ? 1.0 : smoothstep(r - 1.0, r, coc(zs));
         acc += texture2D(tColor, uv).rgb * w; ws += w;
       }
       vec3 c = shoulder(max(acc / ws * exposure, 0.0));      // soft roll-off for the HDR sun / bloom
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); vec3 plain = c;
       vec3 shadowTint = mix(vec3(-0.01, 0.008, 0.03), vec3(-0.02, 0.0, 0.05), night), highTint = mix(vec3(0.03, 0.012, -0.025), vec3(0.01, 0.0, 0.02), night);
       c += mix(shadowTint, highTint, smoothstep(0.15, 0.85, l));  // split toning: teal shadows, warm highlights
       c = mix(vec3(l), c, 1.1);                                   // saturation
       c = c * c * (3.0 - 2.0 * c) * 0.18 + c * 0.82;              // gentle S-curve contrast
+      c = mix(plain, c, gradeK);
       vec2 q = (vUv - 0.5) * vec2(res.x / res.y, 1.0); c *= 1.0 - 0.32 * smoothstep(0.4, 1.1, length(q)); // vignette
       c += (fract(sin(dot(gl_FragCoord.xy + fract(time) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018; // film grain
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -466,7 +487,7 @@ const fxScenePass = {
     u.sunDir.value.copy(skyMat.uniforms.sunDir.value).normalize(); u.fogCol.value.copy(scene.fog.color).multiplyScalar(0.85);
     u.sunCol.value.copy(skyMat.uniforms.sunColor.value).multiplyScalar(0.9 * (1 - WX.rain * 0.7));
     u.time.value = performance.now() / 1000; u.steps.value = FX.level >= 2 ? 20 : 12;
-    u.density.value = inside ? 0 : 0.0014 * (1 + WX.fog * 5 + WX.rain * 1.5);
+    u.density.value = inside ? 0 : 0.0014 * (1 + WX.fog * 5 + WX.rain * 1.5) * (gfx ? gfx.OPT.fog : 1);
     fxQuad.material = volFogMat; r.setRenderTarget(readBuffer); r.render(fxQuadScene, fxQuadCam);
   }
 };
@@ -477,7 +498,7 @@ const fxGradePass = {
     const u = gradeMat.uniforms; u.tColor.value = readBuffer.texture; u.near.value = camera.near; u.far.value = camera.far;
     const ref = typeof P !== 'undefined' && started ? (P.car ? P.car.pos : P.pos) : null;
     u.focus.value = ref ? Math.max(2, camera.position.distanceTo(ref)) : 260; u.dof.value = curHouse ? 0 : 1;
-    u.time.value = performance.now() / 1000; u.night.value = skyMat.uniforms.night.value;
+    u.time.value = performance.now() / 1000; u.night.value = skyMat.uniforms.night.value; u.gradeK.value = gfx ? gfx.OPT.grade : 1;
     fxQuad.material = gradeMat; r.setRenderTarget(this.renderToScreen ? null : writeBuffer); r.render(fxQuadScene, fxQuadCam);
   }
 };
@@ -3076,7 +3097,7 @@ function maintainPopulation() {
 function update(dt) {
   elapsed += dt;
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -3120,6 +3141,7 @@ function update(dt) {
 let frames = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  if (photo && photo.state.active) { photo.frame(); last = now; tuneT0 = 0; return; } // the world is frozen while a photo renders
   const realDt = Math.max(0, Math.min(0.05, (now - last) / 1000)); slowMo = Math.max(0, slowMo - realDt);
   const dt = realDt * (wwOpen ? 0.2 : 1) * (slowMo > 0 ? 0.35 : 1); last = now;
   update(dt);
@@ -6204,6 +6226,7 @@ function mergeStatic(roots, keepSet) {
 const ZONES = { built: false, lists: new Map(), interiors: [], cur: null, room: null };
 function buildZones() {
   ZONES.built = true;
+  if (gfx && !lowGfx) gfx.buildDetails(); // balconies, ledges, roofs, street props: added first so they get merged and zoned below
   const skip = new Set([sky, camera]);
   for (const k in PLANES) skip.add(PLANES[k].g);
   if (HELI.g) skip.add(HELI.g);
@@ -6497,12 +6520,35 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyP' && started) setPaused
 for (let i = 0; i < 18; i++) spawnTraffic(0);
 for (let i = 0; i < 20; i++) spawnPed(false);
 loadAll();
+try {
+  if (window.DSAT_GFX) {
+    const gctx = { T, scene, camera, renderer, sky, skyMat, sun, headSpot, volFogMat, gradeMat, REFL, bloom, WX, STYLES, blockers, lampSpots, groundY, rebuildEnv, tfbm, wetRoughTex,
+      night: () => night, curHouse: () => curHouse, lowGfx: () => lowGfx, onClose: (err) => { last = performance.now(); for (const k in keys) keys[k] = false; fireHeld = aimHeld = false; if (err) toast(err, 4); uiClosed(); },
+      mats: { asphalt: asphalt.material, walk: walkMat, sand: sand.material, buildings: buildingMats, palmLeaf: palmParts.leaf, grass: [groundMesh.material], wood: [], concrete: [] } };
+    const seen = new Set([groundMesh.material]);
+    scene.traverse((o) => { const m = o.material; if (!m || Array.isArray(m) || seen.has(m) || !m.map) return; seen.add(m); if (m.map === parkGrassTex) gctx.mats.grass.push(m); else if (m.map === woodTex) gctx.mats.wood.push(m); else if (m.map === concreteTex) gctx.mats.concrete.push(m); });
+    gfx = window.DSAT_GFX.install(gctx);
+    if (window.DSAT_PT) photo = window.DSAT_PT.create(gctx, gfx);
+  }
+} catch (e) { console.warn("graphics pack off", e); }
+function togglePhoto() {
+  if (!photo || !started) return;
+  if (!photo.state.active && (switching || playerDownT > 0 || CUT)) return;
+  if (!photo.state.active && mpOn()) { toast("Leave the online room first: photo mode freezes the game", 3.5); return; }
+  if (paused) setPaused(false);
+  if (!photo.toggle()) toast(photo.state.error, 4);
+}
+addEventListener("keydown", (e) => {
+  if (photo && photo.state.active) { if (e.code === "KeyL" || e.code === "Escape") { e.preventDefault(); photo.close(); } if (e.code !== "F5" && e.code !== "F12") e.stopImmediatePropagation(); return; }
+  if (e.code === "KeyL" && !e.repeat && !cheatOpen && !talkOpen && !shopOpen && !setOpen && !chatOpen && !mpOpen && !phoneOpen && !modeOpen) togglePhoto();
+}, true);
+$("photoBtn").addEventListener("click", togglePhoto);
 rebuildEnv(); updateSky(0);
 $('loading').textContent = 'Ready.';
 requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera };
+window.__dsat = { players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();
