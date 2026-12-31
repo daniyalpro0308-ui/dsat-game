@@ -5306,15 +5306,27 @@ function seatPassengers(pl) {
   pl.g.add(h); s.man = h; s.box.visible = false;
 }
 function clearPassengers(pl) { for (const s of pl.g.userData.seats) if (s.man) { pl.g.remove(s.man); s.man = null; s.box.visible = true; } }
+const planeVeil = document.createElement('div'); planeVeil.id = 'planeVeil'; planeVeil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:12'; document.body.appendChild(planeVeil);
+// the quick flight: you sit in the cabin for a few seconds, the screen fades, and you stand outside the airport of the other country
+function quickFlight(pl, dt) {
+  if (keys.Space && pl.quick > 0.6) { pl.quick = 0; toast('Poori flight dekho · hawa mein E se uth sakte ho', 3); return; }
+  const before = pl.quick; pl.quick -= dt;
+  if (before > 0.6 && pl.quick <= 0.6) { planeVeil.style.opacity = 1; sfx.whoosh(); }
+  if (pl.quick > 0) return;
+  pl.quick = 0; const to = pl.to, z = to.desk.z; pl.state = 'arrived'; pl.x = RWX; pl.z = z; pl.yaw = Math.PI; pl.alt = 0; pl.speed = 0; pl.pitch = 0; syncCabin(pl); CABIN.yaw = pl.yaw; leavePlane();
+  let x = -466; for (const q of [-466, -462, -458, -454, -450]) if (!pointBlocked(q, 1, z)) { x = q; break; }
+  P.pos.set(x, 0, z); P.y = groundY(x, z); P.vy = 0; P.face = camYaw = Math.PI / 2; camPitch = 0.12; P.human.position.set(x, P.y, z); P.human.rotation.set(0, P.face, 0);
+  setTimeout(() => { planeVeil.style.opacity = 0; }, 350);
+}
 function boardPlane(pl) {
   if (wanted > 0) { toast('Lose the cops before you fly'); return; }
   if (!ticket || ticket.from !== pl.home) { toast('Buy a ticket at the terminal desk first (green marker)'); return; }
-  pl.from = AIRPORTS[pl.home]; pl.to = AIRPORTS[ticket.to]; ticket = null; flying = pl; pl.state = 'boarding'; pl.t = 6; pl.atHome = false;
+  pl.from = AIRPORTS[pl.home]; pl.to = AIRPORTS[ticket.to]; ticket = null; flying = pl; pl.state = 'boarding'; pl.t = 2.5; pl.atHome = false; pl.quick = 8.5; // a short look at the cabin, then straight to the other airport
   if (P.car) exitVehicle(true);
   syncCabin(pl); curHouse = CABIN; planeFloor = CABIN; CABIN.name = 'FLIGHT TO ' + regionName(pl.to.id);
   sitInPlane(pl, pl.g.userData.seats.find((s) => !s.box && s.x === -0.95 && s.z < 8)); placeSeated(pl);
   pl.g.userData.lamp.intensity = 1.6;
-  banner('WELCOME ABOARD', 'Flight to ' + regionName(pl.to.id) + ' · take your seat, you can get up after take-off', '#4fb3ff', 3);
+  banner('WELCOME ABOARD', 'Flight to ' + regionName(pl.to.id) + ' · seat belt laga lo', '#4fb3ff', 3);
 }
 function leavePlane() {
   const pl = flying; if (!pl) return;
@@ -5364,6 +5376,7 @@ function updatePlanes(dt) {
       const climb = pl.state === 'air' ? (pl.alt < 205 && rem > 3000 ? 0.09 : rem < 3000 ? -0.05 : 0) : 0;
       pl.pitch = (pl.pitch || 0) + (climb - (pl.pitch || 0)) * Math.min(1, dt * 1.5);
     }
+    if (flying === pl && pl.quick > 0) quickFlight(pl, dt);
     pl.g.position.set(pl.x, pl.alt, pl.z); pl.g.rotation.set(-(pl.pitch || 0), pl.yaw, 0, 'YXZ');
     if (flying === pl) {
       const ox = CABIN.ox, oz = CABIN.oz, dyaw = pl.yaw - (CABIN.yaw == null ? pl.yaw : CABIN.yaw); syncCabin(pl); CABIN.yaw = pl.yaw; seatPassengers(pl);
@@ -5375,8 +5388,8 @@ function updatePlanes(dt) {
         const lz = (P.pos.z - pl.z) * Math.cos(pl.yaw); P.human.position.set(P.pos.x, P.y + Math.sin(pl.pitch || 0) * lz, P.pos.z); // keep the feet on the moving floor
       }
       if (pl.state === 'roll' || pl.state === 'air' || pl.state === 'landing') { const rem = Math.max(0, (pl.touch - pl.z) * pl.dirT); const prog = clamp(1 - rem / Math.max(1, pl.total), 0, 1); showPromptOnce('✈ ' + regionName(pl.to.id) + ' · ' + Math.round(prog * 100) + '% · ALT ' + Math.round(pl.alt) + ' m · ' + Math.round(pl.speed * 3.6) + ' km/h · ' + (!P.seat ? 'E by a seat: sit · snacks at the back' : beltOn(pl) ? 'seat belt on' : 'E: get up')); }
-      else if (pl.state === 'taxi') showPromptOnce('✈ Taxiing to the runway · seat belt on');
-      else if (pl.state === 'boarding') showPromptOnce('✈ Boarding · seat belt on');
+      else if (pl.state === 'taxi') showPromptOnce(pl.quick > 0 ? '✈ ' + regionName(pl.to.id) + ' ja rahe hain… · Space: poori flight dekho' : '✈ Taxiing to the runway · seat belt on');
+      else if (pl.state === 'boarding') showPromptOnce(pl.quick > 0 ? '✈ ' + regionName(pl.to.id) + ' ja rahe hain… · Space: poori flight dekho' : '✈ Boarding · seat belt on');
       if (P.weapon !== 'fist' && fireHeld) { fireHeld = false; toast('No weapons on the plane!'); }
     }
   }

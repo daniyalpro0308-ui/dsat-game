@@ -23,6 +23,9 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 - The prison (door inside A block) and the police station can be entered
 - People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
 
+## Flights
+Buy a ticket at an airport desk and board at the blue marker. You sit in the cabin for a few seconds and arrive outside the other airport. Press `Space` in the cabin to watch the whole flight instead.
+
 ## Taxi
 Phone (`U`) > Taxi bulao: pick a place from the list or click on the map. The cab drives up to you, `E` to get in, `Space` to skip the trip (`taxi.js`). It works in every city.
 
