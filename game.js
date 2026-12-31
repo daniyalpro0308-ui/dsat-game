@@ -415,7 +415,7 @@ function addReflection(mat, kind) { // kind 0 = road (roughness-mapped puddles),
     sh.fragmentShader = f;
   };
 }
-const reflCam = new T.PerspectiveCamera(), _rp = new T.Vector3(), _rd = new T.Vector3(), _ru = new T.Vector3(), _rpl = new T.Plane(), _rc = new T.Vector4();
+const reflCam = new T.PerspectiveCamera(), _rp = new T.Vector3(), _rd = new T.Vector3(), _ru = new T.Vector3(), _rpl = new T.Plane(), _rc = new T.Vector4(), _cc = new T.Color();
 const _bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function renderReflection() {
   camera.getWorldPosition(_rp); camera.getWorldDirection(_rd); _ru.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -428,7 +428,8 @@ function renderReflection() {
     c.multiplyScalar(2 / (c.x * (Math.sign(c.x) + p[8]) / p[0] + c.y * (Math.sign(c.y) + p[9]) / p[5] - c.z + c.w * (1 + p[10]) / p[14])); p[2] = c.x; p[6] = c.y; p[10] = c.z + 1; p[14] = c.w;
   }
   const av = asphalt.visible, wv = water.visible; asphalt.visible = false; water.visible = false;
-  renderer.setRenderTarget(reflRT); renderer.render(scene, reflCam);
+  renderer.getClearColor(_cc); const ca = renderer.getClearAlpha(); renderer.setClearColor(scene.fog.color, 1); // the cut-away part takes the colour of the horizon
+  renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, reflCam); renderer.setClearColor(_cc, ca);
   asphalt.visible = av; water.visible = wv;
 }
 // scene + depth, rendered into our own target so later passes can read depth
