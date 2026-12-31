@@ -590,12 +590,13 @@ function inBlock(x, z) {
   if (ux < 0 || uz < 0 || ux >= N * CELL - ROAD || uz >= N * CELL - ROAD) return false;
   return ux % CELL < BLOCK && uz % CELL < BLOCK;
 }
+var life = null; // sunset road, forest, islands and street life (life.js)
 let planeFloor = null; // the cabin you are flying in (set while aboard)
 function groundY(x, z) {
   if (planeFloor && Math.abs(x - planeFloor.ox) < 3 && Math.abs(z - planeFloor.oz) < 14) return planeFloor.floorY;
   if (onPier(x, z)) return z < PIER.z0 + 12 ? lerp(0.3, PIER.y, (z - PIER.z0) / 12) : PIER.y;
   if (onDock(x, z)) return DOCK.y;
-  if (town) { const ty = town.height(x, z); if (ty != null) return ty; }
+  if (town) { const ty = town.height(x, z); if (ty != null) return ty; } if (life) { const ly = life.height(x, z); if (ly != null) return ly; }
   if (inBlock(x, z)) return 0.3; if (isSea(x, z)) return seaY(x, z); return HILLS.length ? hillY(x, z) : 0;
 }
 const walkable = (x, z) => curHouse ? Math.abs(x - curHouse.ox) < (curHouse.hw || 10.6) && Math.abs(z - curHouse.oz) < (curHouse.hd || 7.6) : inAnyRegion(x, z) || (x > WORLD.minX && x < WORLD.maxX && z > WORLD.minZ && (z < SHORE || onPier(x, z) || onDock(x, z))) || !!(town && town.inside(x, z));
@@ -604,7 +605,7 @@ const inAnyRegion = (x, z) => REGION_RECTS.some(([a, b, c, d]) => x > a && x < b
 /* No invisible walls: you may go anywhere. Past the coast there is sea (swim or take a boat), far north are the other countries. */
 const LAND = { x: 1690, z0: -1690 }, OCEAN = { x0: -3400, x1: 2200, z0: -22500, z1: 3200 }, HILLS = [];
 const canGo = (x, z) => (curHouse ? walkable(x, z) : x > OCEAN.x0 && x < OCEAN.x1 && z > OCEAN.z0 && z < OCEAN.z1);
-const isSea = (x, z) => !(x > 2300 || inAnyRegion(x, z) || (Math.abs(x) < LAND.x && z > LAND.z0 && z < SHORE) || onPier(x, z) || onDock(x, z) || (town && (town.inside(x, z) || town.height(x, z) != null)));
+const isSea = (x, z) => !(x > 2300 || inAnyRegion(x, z) || (Math.abs(x) < LAND.x && z > LAND.z0 && z < SHORE) || onPier(x, z) || onDock(x, z) || (town && (town.inside(x, z) || town.height(x, z) != null)) || (life && life.height(x, z) != null));
 const seaY = (x, z) => (Math.abs(x) < 1300 && z > SHORE - 5 && z < SHORE + 895 ? -0.15 : -0.7);
 function addHill(m) { // the mountains outside the city are solid: you can climb and drive on them
   m.updateMatrixWorld(true); const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count, v = new T.Vector3(), tri = [], b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, tri };
@@ -786,6 +787,7 @@ let lightPhase = 0;
   poles.castShadow = true; scene.add(poles, armX, armZ, houseX, houseZ, lampX, lampZ);
 }
 function axisGreen(ew) { const t = lightPhase % 16; return ew ? t < 7 : t >= 8 && t < 15; }
+const greenLeft = (ew) => { const t = lightPhase % 16; return ew ? 7 - t : 15 - t; };
 function updateLights(dt) {
   lightPhase += dt; const t = lightPhase % 16;
   lightEW.color.setHex(t < 7 ? 0x00ff55 : t < 8 ? 0xffb000 : 0xff2020);
@@ -975,7 +977,7 @@ const ferrisLightMat = new T.MeshBasicMaterial({ color: 0x444444 });
   for (let i = 0; i < 16; i++) {
     const a = Math.PI + (i / 15) * Math.PI + sr(-0.05, 0.05); const r = sr(560, 760);
     const h = new T.Mesh(new T.IcosahedronGeometry(1, 1), i % 3 ? hillMat : rockMat);
-    h.scale.set(sr(120, 220), sr(60, 150), sr(100, 160)); h.position.set(Math.cos(a) * r, -10, Math.sin(a) * r * 0.9 - 40); if (Math.hypot(h.position.x, h.position.z + 480) < 420 || Math.abs(h.position.x + 560) < 320) continue; scene.add(h); addHill(h);
+    h.scale.set(sr(120, 220), sr(60, 150), sr(100, 160)); h.position.set(Math.cos(a) * r, -10, Math.sin(a) * r * 0.9 - 40); if (Math.hypot(h.position.x, h.position.z + 480) < 420 || Math.abs(h.position.x + 560) < 320 || (h.position.x + h.scale.x > 295 && h.position.x - h.scale.x < 525 && h.position.z + h.scale.z > -305 && h.position.z - h.scale.z < -105)) continue; scene.add(h); addHill(h);
   }
 }
 const boats = [];
@@ -1462,10 +1464,14 @@ function removeVehicle(v) { if (v.concept && vehicles.includes(v)) conceptCount-
 const isPhysics = (v) => v.role !== 'traffic' || v.stun > 0;
 function fwdSpeed(v) { return isPhysics(v) ? v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading) : v.speed; }
 function velOf(v, out) { if (isPhysics(v)) return out.copy(v.vel); return out.set(Math.sin(v.heading) * v.speed, 0, Math.cos(v.heading) * v.speed); }
+function bodyLean(v, dt) { // springs: the nose dives under braking, lifts under power, and the body leans out of a corner
+  if (dt <= 0 || v.cfg.two) return 0; const fs = fwdSpeed(v), acc = (fs - (v.fs0 == null ? fs : v.fs0)) / dt, yaw = angDiff(v.head0 == null ? v.heading : v.head0, v.heading) / dt; v.fs0 = fs; v.head0 = v.heading;
+  const k = Math.min(1, dt * 7); v.susP = (v.susP || 0) + (-clamp(acc * 0.0028, -0.05, 0.035) - (v.susP || 0)) * k; v.susR = (v.susR || 0) + (clamp(yaw * fs * 0.0042, -0.06, 0.06) - (v.susR || 0)) * k; v.group.rotation.z = v.susR; return v.susP;
+}
 function syncVehicle(v, dt) {
   if (v.group.rotation.order !== 'YXZ') v.group.rotation.order = 'YXZ';
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading; if (v.cfg.boat) v.group.position.y += Math.sin(performance.now() / 600 + v.pos.x) * 0.09 - 0.05;
-  { const want = v.cfg.boat ? -clamp(fwdSpeed(v) / v.cfg.max, -0.3, 1) * 0.13 + Math.sin(performance.now() / 800 + v.pos.z) * 0.02 : v.air ? clamp(-v.vy * 0.025, -0.45, 0.45) : v.onRamp ? -Math.atan2(v.onRamp.r.H, v.onRamp.r.L) * Math.sign(Math.sin(v.heading) * v.onRamp.r.dx + Math.cos(v.heading) * v.onRamp.r.dz) : 0; v.group.rotation.x += (want - v.group.rotation.x) * Math.min(1, dt * 10); }
+  { const want = v.cfg.boat ? -clamp(fwdSpeed(v) / v.cfg.max, -0.3, 1) * 0.13 + Math.sin(performance.now() / 800 + v.pos.z) * 0.02 : v.air ? clamp(-v.vy * 0.025, -0.45, 0.45) : v.onRamp ? -Math.atan2(v.onRamp.r.H, v.onRamp.r.L) * Math.sign(Math.sin(v.heading) * v.onRamp.r.dx + Math.cos(v.heading) * v.onRamp.r.dz) : bodyLean(v, dt); v.group.rotation.x += (want - v.group.rotation.x) * Math.min(1, dt * 10); }
   if (v.cfg.two) { const lean = -v.steer * clamp(Math.abs(fwdSpeed(v)) / 18, 0, 1) * 0.9; v.lean = (v.lean || 0) + (lean - (v.lean || 0)) * Math.min(1, dt * 8); v.group.rotation.z = v.lean; }
   const fs = fwdSpeed(v); v.spin += (fs * dt) / 0.38;
   for (const w of v.wheels) w.rotation.x = v.spin;
@@ -1730,7 +1736,7 @@ function alertPeds(pos, r) {
 }
 const _pt = new T.Vector3();
 function updatePed(p, dt) {
-  const h = p.h;
+  const h = p.h; if (life && life.ped(p, dt)) { h.position.copy(p.pos); return; }
   if (p.state === 'walk') {
     p.t += p.dir * p.speed * dt; const prev = p.pos.clone(); pedPosAt(p, p.pos); p.pos.y = 0.3;
     const dx = p.pos.x - prev.x, dz = p.pos.z - prev.z; if (dx * dx + dz * dz > 1e-6) h.rotation.y = Math.atan2(dx, dz);
@@ -1929,18 +1935,25 @@ const sfx = {
   fail: () => { [392, 311, 233].forEach((f, i) => setTimeout(() => tone(f, 0.5, 0.25, 'sawtooth'), i * 200)); },
   whoosh: () => noiseHit(0.9, 900, 0.5, 'bandpass'),
 };
-const CHORDS = [[110, 130.8, 164.8], [87.3, 110, 130.8], [130.8, 164.8, 196], [98, 123.5, 146.8]];
+const STATIONS = [
+  { name: 'DSAT FM', bpm: 96, ch: [[110, 130.8, 164.8], [87.3, 110, 130.8], [130.8, 164.8, 196], [98, 123.5, 146.8]], kick: [0, 8, 10], snare: [4, 12], bass: [0, 3, 6, 10, 14], hat: 2, lead: 'square' },
+  { name: 'DESI DHOL', bpm: 116, ch: [[98, 123.5, 146.8], [98, 116.5, 146.8], [87.3, 110, 130.8], [98, 123.5, 146.8]], kick: [0, 3, 6, 8, 11, 14], snare: [2, 5, 10, 13], bass: [0, 8], hat: 1, lead: 'sawtooth' },
+  { name: 'RAAT LOFI', bpm: 74, ch: [[82.4, 98, 123.5], [110, 130.8, 164.8], [73.4, 87.3, 110], [98, 123.5, 146.8]], kick: [0, 7, 10], snare: [4, 12], bass: [0, 10], hat: 4, lead: 'sine' },
+  { name: 'NEON DRIVE', bpm: 124, ch: [[110, 130.8, 164.8], [130.8, 164.8, 196], [98, 123.5, 146.8], [87.3, 110, 130.8]], kick: [0, 4, 8, 12], snare: [4, 12], bass: [2, 3, 6, 7, 10, 11, 14, 15], hat: 2, lead: 'triangle' },
+];
+const inClubNow = () => !!curHouse && curHouse.id === 'club', radioSt = () => STATIONS[inClubNow() ? 3 : A.station || 0];
+function nextStation() { if (!A.radio) { A.radio = true; A.station = 0; } else if ((A.station || 0) + 1 < STATIONS.length) A.station = (A.station || 0) + 1; else A.radio = false; toast(A.radio ? '♪ ' + radioSt().name : 'Radio off'); }
 function musicTick() {
-  const c = A.ctx; const stepDur = 60 / 96 / 4;
+  const c = A.ctx, ST = radioSt(), CHORDS = ST.ch; const stepDur = 60 / ST.bpm / 4;
   while (A.nextBeat < c.currentTime + 0.15) {
     const t = A.nextBeat, s = A.step % 16, bar = Math.floor(A.step / 16) % 4, ch = CHORDS[bar];
     const play = (freq, dur, vol, type, drop) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); if (drop) o.frequency.exponentialRampToValueAtTime(drop, t + dur); const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(A.music); o.start(t); o.stop(t + dur + 0.02); };
-    if (s === 0 || s === 8 || s === 10) play(120, 0.3, 0.9, 'sine', 40);
-    if (s === 4 || s === 12) { const n = c.createBufferSource(); n.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500; const g = c.createGain(); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); n.connect(f); f.connect(g); g.connect(A.music); n.start(t, Math.random() * 0.5); n.stop(t + 0.2); }
-    if (s % 2 === 1) { const n = c.createBufferSource(); n.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; const g = c.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); n.connect(f); f.connect(g); g.connect(A.music); n.start(t, Math.random() * 0.5); n.stop(t + 0.06); }
-    if ([0, 3, 6, 10, 14].includes(s)) play(ch[0] / 2, stepDur * 2.2, 0.4, 'sawtooth');
+    if (ST.kick.includes(s)) play(120, 0.3, 0.9, 'sine', 40);
+    if (ST.snare.includes(s)) { const n = c.createBufferSource(); n.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500; const g = c.createGain(); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); n.connect(f); f.connect(g); g.connect(A.music); n.start(t, Math.random() * 0.5); n.stop(t + 0.2); }
+    if (ST.hat === 1 || s % ST.hat === 1) { const n = c.createBufferSource(); n.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; const g = c.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); n.connect(f); f.connect(g); g.connect(A.music); n.start(t, Math.random() * 0.5); n.stop(t + 0.06); }
+    if (ST.bass.includes(s)) play(ch[0] / 2, stepDur * 2.2, 0.4, 'sawtooth');
     if (s === 0) ch.forEach((f) => play(f * 2, stepDur * 15, 0.06, 'triangle'));
-    if (s % 4 === 2) play(ch[(s / 4 + bar) % 3 | 0] * 4, stepDur * 1.5, 0.05, 'square');
+    if (s % 4 === 2) play(ch[(s / 4 + bar) % 3 | 0] * 4, stepDur * 1.5, 0.05, ST.lead);
     A.nextBeat += stepDur; A.step++;
   }
 }
@@ -1954,7 +1967,7 @@ function updateAudio(dt, time) {
   let pd = Infinity; for (const v of vehicles) if (v.role === 'police' && v.alive) pd = Math.min(pd, Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z));
   A.sir.frequency.setTargetAtTime(760 + Math.sin(time * 5) * 260, t, 0.02);
   A.sirG.gain.setTargetAtTime(pd < 220 ? 0.07 * (1 - pd / 220) : 0, t, 0.1);
-  const musicOn = car && A.radio && !mission?.data?.noRadio;
+  const musicOn = (car && A.radio && !mission?.data?.noRadio) || inClubNow();
   A.music.gain.setTargetAtTime(musicOn ? 0.22 : 0, t, 0.4);
   if (musicOn || A.music.gain.value > 0.01) musicTick(); else A.nextBeat = t + 0.05;
 }
@@ -2006,8 +2019,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') switchTo('daniyal'); if (e.code === 'Digit2') switchTo('jarvis'); if (e.code === 'Digit3') switchTo('yarwish');
   if (e.code === 'KeyM') toggleBigMap();
   if (e.code === 'Digit4') useItem('med'); if (e.code === 'Digit5') useItem('energy'); if (e.code === 'KeyY') toggleTow();
-  if (e.code === 'KeyR' && !buildMode && smashLocked()) { /* window broken */ } else if (e.code === 'KeyR' && buildMode) { buildRot = (buildRot + 1) % 4; refreshGhost(); } else if (e.code === 'KeyR') { A.radio = !A.radio; toast(A.radio ? '♪ DSAT FM on' : 'Radio off'); }
+  if (e.code === 'KeyR' && !buildMode && smashLocked()) { /* window broken */ } else if (e.code === 'KeyR' && buildMode) { buildRot = (buildRot + 1) % 4; refreshGhost(); } else if (e.code === 'KeyR') { if (P.car) nextStation(); }
   if (e.code === 'KeyH' && P.car) { sfx.horn(0.6); alertPeds(P.pos, 12); }
+  if (e.code === 'KeyN' && !P.car && !P.heli && !P.ride && !e.repeat) P.crouch = !P.crouch;
   if (e.code === 'KeyC') camDistMode = (camDistMode + 1) % 3;
   if (e.code === 'Space') e.preventDefault();
 });
@@ -2415,6 +2429,10 @@ const HOUSE_DEFS = [
     items: [['bed', -8, -5.6, 0], ['bed', -4, -5.6, 0], ['bed', 0, -5.6, 0], ['bed', 4, -5.6, 0], ['plant', 10, -7, 0], ['plant', -10.2, 6.6, 0], ['table', 6, 3, 0], ['chair', 6, 4.1, 2], ['chair', 7.6, 3, 3], ['armchair', -8, 3, 1], ['armchair', -8, 5.2, 1], ['tv', 9.8, 0, 3], ['lamp', 1, 2, 0], ['fridge', 10.3, 5, 3]] },
   { id: 'police', pub: true, name: 'POLICE STATION', door: () => [blockMin(6) + 30, blockMin(2) + 19.2, Math.PI], wall: 0xb9c4d4, floor: '#4a5566',
     items: [['table', -6, -3, 0], ['chair', -6, -1.9, 2], ['table', -1, -3, 0], ['chair', -1, -1.9, 2], ['bookshelf', -10.4, -3, 1], ['gunrack', 4, -7.6, 0], ['safe', 9.8, -6.8, 3], ['tv', 10.2, 1, 3], ['plant', -10, 6.6, 0], ['armchair', 7, 4.5, 2], ['lamp', 2.5, 3, 0], ['rug', -3.5, 2.5, 0]] },
+  { id: 'dawat', pub: true, name: 'DAWAT RESTAURANT', door: () => [377, -159.4, 0], wall: 0xe9d3a6, floor: '#6b3f24',
+    items: [['table', -2, 2.5, 0], ['chair', -2, 3.6, 2], ['chair', -2, 1.4, 0], ['table', 3, 2.5, 0], ['chair', 3, 3.6, 2], ['chair', 3, 1.4, 0], ['table', 8, 2.5, 0], ['chair', 8, 3.6, 2], ['chair', 8, 1.4, 0], ['table', 3, -3, 0], ['chair', 3, -1.9, 2], ['table', 8, -3, 0], ['chair', 8, -1.9, 2], ['fridge', -10, -6, 1], ['plant', 10, 6.6, 0], ['plant', -10, 6.6, 0], ['lamp', 10, -6.8, 0], ['tv', 0, -7.2, 0]] },
+  { id: 'club', pub: true, name: 'CLUB NEON', door: () => [480, -160.4, 0], wall: 0x1a1226, floor: '#1d1430',
+    items: [['sofa', 8.6, -5.4, 0], ['sofa', 8.6, 5.6, 2], ['armchair', -9, 5, 1], ['armchair', -9, 3, 1], ['arcade', -10, -1, 1], ['arcade', -10, 0.6, 1], ['pooltable', 7, 0, 1], ['fridge', -9.8, -6.6, 1], ['plant', 10, -7, 0], ['lamp', -3, -7, 0], ['lamp', 3, -7, 0], ['tv', 0, -7.2, 0]] },
   { id: 'loft', name: 'DSAT TOWER LOFT', door: () => [blockMin(4) + 30, blockMin(3) + 13.6, Math.PI], wall: 0x1d232b, floor: '#3a2f28',
     items: [['pooltable', 4, -3, 0], ['sofa', -5, 2, 2], ['tv', -5, -1.6, 0], ['arcade', 9.8, 5.5, 3], ['plant', -10, -7, 0], ['plant', 10, -7, 0], ['bookshelf', -10.4, 3, 1], ['fridge', 10.3, 1, 3], ['rug', -5, 0.2, 0]] },
 ];
@@ -2457,7 +2475,7 @@ HOUSE_DEFS.forEach((d, idx) => {
 function enterHouse(h) {
   curHouse = h; P.pos.set(h.ox, 0, h.oz + 5.2); P.y = 0; P.vy = 0; P.face = Math.PI; camYaw = Math.PI; camPitch = 0.2;
   roomLight.position.set(h.ox, 3.9, h.oz); roomLight.intensity = 1.5;
-  if (h.id === 'hospital') { const c = P.health < 100 ? 100 : 0; P.health = 100; if (c) addMoney(-c); banner(h.name, c ? 'Doctors treated you — health full (-$100)' : 'Welcome · E at the door to leave', '#ff4d4d', 2.6); }
+  if (h.id === 'hospital') { const c = P.health < 100 && ending !== '1' ? 100 : 0; P.health = 100; if (c) addMoney(-c); banner(h.name, c ? 'Doctors treated you — health full (-$100)' : 'Welcome · E at the door to leave', '#ff4d4d', 2.6); }
   else if (h.id === 'police') { P.ammo.pistol = Math.max(P.ammo.pistol || 0, 150); banner(h.name, 'Pistol ammo refilled · E at the door to leave', '#4fb3ff', 2.6); }
   else banner(h.name, h.pub ? 'Welcome · walk to the green marker and press E to leave' : 'Press B to decorate · E at the door to leave', '#5fdc7a', 2.6);
   tone(520, 0.15, 0.2, 'triangle');
@@ -2834,7 +2852,7 @@ function updateCamera(dt) {
     }
     camera.fov += ((62 + Math.min(18, sp * 0.35)) - camera.fov) * Math.min(1, dt * 3);
   } else {
-    tx = P.pos.x; ty = P.y + 1.65; tz = P.pos.z; dist = (aimHeld ? 2.8 : 4.6) * distMul;
+    tx = P.pos.x; ty = P.y + 1.65 - (P.crouchK || 0) * 0.45; tz = P.pos.z; dist = (aimHeld ? 2.8 : 4.6) * distMul;
     if (isTouch && performance.now() - lastMouse > 1500 && (keys.KeyW || keys.KeyA || keys.KeyD)) camYaw += angDiff(camYaw, P.face) * Math.min(1, dt * 1.5);
     camera.fov += ((aimHeld && P.weapon === 'sniper' ? 16 : aimHeld ? 48 : 62) - camera.fov) * Math.min(1, dt * 6);
   }
@@ -3061,7 +3079,7 @@ function drawBigMap() {
   const ox = (innerWidth - CM.w * s) / 2, oy = (innerHeight - CM.h * s) / 2;
   bctx.fillStyle = '#05080c'; bctx.fillRect(0, 0, big.width, big.height); bctx.drawImage(CMC, ox, oy, CM.w * s, CM.h * s);
   const toB = (x, z) => [ox + (x - CM.minX) * s, oy + (z - CM.minZ) * s];
-  const labels = CM !== MAP && CM !== MAP2 ? townLabels() : CM !== MAP ? [['VERDANTIA AIRPORT', RWX + 40, -4560], ['MERCADO', -230, -4590], ['RESORT', 0, -4660], ['CLINIC', VER.clinic.x, VER.clinic.z - 20], ['BEACH', 260, -4550]] : [['AIRPORT', RWX + 40, -150], ['VIPER KINGS', (GANGS[0].rect.x0 + GANGS[0].rect.x1) / 2, (GANGS[0].rect.z0 + GANGS[0].rect.z1) / 2], ['IRON LIONS', (GANGS[1].rect.x0 + GANGS[1].rect.x1) / 2, (GANGS[1].rect.z0 + GANGS[1].rect.z1) / 2], ['HELIPAD', HELIPAD.x, HELIPAD.z - 14], ['DSAT RACEWAY', TRACK.cx, TRACK.cz], ['VESPER PIER', PIER.x, PIER.z1 - 10], ['DOCKS', node(7) + 30, HALF + 40], ['DSAT TOWER', blockMin(4) + 30, blockMin(3) + 30], ['HOSPITAL', blockMin(1) + 30, blockMin(1) + 30], ['POLICE', blockMin(6) + 30, blockMin(2) + 30], ["YARWISH'S VILLA", blockMin(0) + 30, blockMin(7) + 30], ["JARVIS' GARAGE", blockMin(7) + 30, blockMin(4) + 30], ['CENTRAL PARK', blockMin(2) + 30, blockMin(3) + 30], ['SAKURA TOWN', 540, 140], ['STATE PRISON', 364, 5], ['CORAL PLAZA', -530, 92]];
+  const labels = CM !== MAP && CM !== MAP2 ? townLabels() : CM !== MAP ? [['VERDANTIA AIRPORT', RWX + 40, -4560], ['MERCADO', -230, -4590], ['RESORT', 0, -4660], ['CLINIC', VER.clinic.x, VER.clinic.z - 20], ['BEACH', 260, -4550]] : [['AIRPORT', RWX + 40, -150], ['SUNSET ROAD', 405, -125], ['FOREST', 415, -262], ['VIPER KINGS', (GANGS[0].rect.x0 + GANGS[0].rect.x1) / 2, (GANGS[0].rect.z0 + GANGS[0].rect.z1) / 2], ['IRON LIONS', (GANGS[1].rect.x0 + GANGS[1].rect.x1) / 2, (GANGS[1].rect.z0 + GANGS[1].rect.z1) / 2], ['HELIPAD', HELIPAD.x, HELIPAD.z - 14], ['DSAT RACEWAY', TRACK.cx, TRACK.cz], ['VESPER PIER', PIER.x, PIER.z1 - 10], ['DOCKS', node(7) + 30, HALF + 40], ['DSAT TOWER', blockMin(4) + 30, blockMin(3) + 30], ['HOSPITAL', blockMin(1) + 30, blockMin(1) + 30], ['POLICE', blockMin(6) + 30, blockMin(2) + 30], ["YARWISH'S VILLA", blockMin(0) + 30, blockMin(7) + 30], ["JARVIS' GARAGE", blockMin(7) + 30, blockMin(4) + 30], ['CENTRAL PARK', blockMin(2) + 30, blockMin(3) + 30], ['SAKURA TOWN', 540, 140], ['STATE PRISON', 364, 5], ['CORAL PLAZA', -530, 92]];
   bctx.font = '600 12px Inter'; bctx.textAlign = 'center';
   for (const [t, x, z] of labels) { const [px, py] = toB(x, z); bctx.fillStyle = 'rgba(0,0,0,.6)'; bctx.fillText(t, px + 1, py + 1); bctx.fillStyle = '#fff'; bctx.fillText(t, px, py); }
   drawTurfs(bctx, toB); drawRoute(bctx, toB, 4); bigTo = { ox, oy, s };
@@ -3086,7 +3104,7 @@ function updateHud(dt, clock) {
   $('healthBar').style.width = clamp(P.health, 0, 100) + '%'; updateTopHealth();
   const car = P.car; $('carBar').parentElement.style.opacity = car ? 1 : 0.25; $('carBar').style.width = car ? clamp(car.health, 0, 100) + '%' : '0%';
   $('speedo').hidden = !car && !P.heli;
-  if (car) { $('speed').textContent = Math.round(Math.abs(fwdSpeed(car)) * 3.6); $('vehicleName').textContent = car.cfg.name; $('radioName').textContent = A.radio ? '♪ DSAT FM' : 'RADIO OFF'; $('boostBar').style.width = (car.nos == null ? 100 : car.nos / nosCap(car) * 100) + '%'; $('boostWrap').classList.toggle('on', boostOn); $('carGunsHint').hidden = car.kind !== 'warcar'; }
+  if (car) { $('speed').textContent = Math.round(Math.abs(fwdSpeed(car)) * 3.6); $('vehicleName').textContent = car.cfg.name; $('radioName').textContent = A.radio ? '♪ ' + radioSt().name : 'RADIO OFF'; $('boostBar').style.width = (car.nos == null ? 100 : car.nos / nosCap(car) * 100) + '%'; $('boostWrap').classList.toggle('on', boostOn); $('carGunsHint').hidden = car.kind !== 'warcar'; }
   $('crosshair').classList.toggle('hidden', (!!car && !fireHeld) || buildMode || P.weapon === 'fist');
   const wa = P.ammo[P.weapon]; $('weaponName').textContent = WEAPONS[P.weapon].name + (P.weapon === 'fist' ? '' : '  ' + (wa === Infinity ? '∞' : wa));
   $('cheatTimers').innerHTML = cheatTimerHtml();
@@ -3109,7 +3127,7 @@ function updatePlayerFoot(dt) {
   const rt = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = fx * fw + rx * rt, mz = fz * fw + rz * rt; const len = Math.hypot(mx, mz);
-  const sprint = (keys.ShiftLeft || keys.ShiftRight || runLock) && !P.tired; P.sprinting = sprint && len > 0; const spd = (P.swim ? 0.62 : 1) * (sprint ? 8.2 * (1 + SK.stamina / 700) : 3.8) * (flashT > 0 ? 2.3 : 1);
+  const sprint = (keys.ShiftLeft || keys.ShiftRight || runLock) && !P.tired; P.sprinting = sprint && len > 0; const spd = (P.swim ? 0.62 : P.crouch && !sprint ? 0.5 : 1) * (sprint ? 8.2 * (1 + SK.stamina / 700) : 3.8) * (flashT > 0 ? 2.3 : 1);
   const ox = P.pos.x, oz = P.pos.z;
   if (len > 0) { mx /= len; mz /= len; P.pos.x += mx * spd * dt; P.pos.z += mz * spd * dt; P.face += angDiff(P.face, Math.atan2(mx, mz)) * Math.min(1, dt * 12); }
   const aiming = aimHeld || fireHeld;
@@ -3145,6 +3163,7 @@ function updatePlayerFoot(dt) {
   if (!climbing) { P.vy -= 20 * dt; P.y += P.vy * dt; if (P.y <= gy) { if (P.vy < -17 && godT <= 0) { hurtPlayer((-P.vy - 17) * 5); shake = 0.5; } P.y = gy; P.vy = 0; P.onGround = true; } else if (P.y - gy > 0.4) P.onGround = false; }
   P.phase += dt * (sprint ? 12.5 : 7.5) * (len > 0 ? 1 : 0);
   animateHuman(h, P.phase, len > 0 ? (sprint ? 1 : 0.6) : 0, aiming);
+  if (life) life.foot(P, len > 0, sprint, depth > 0.05, dt);
   if (!P.onGround && h.userData.parts) { const pr = h.userData.parts; pr.legL.rotation.x = -0.5; pr.legR.rotation.x = 0.3; }
   h.rotation.order = 'YXZ'; h.position.set(P.pos.x, P.y, P.pos.z); h.rotation.y = P.face;
   if (P.swim) { const lay = (P.lay = lerp(P.lay || 0, len > 0 ? 1.32 : 0, Math.min(1, dt * 5))); h.rotation.x = lay; h.position.y = waveY(P.pos.x, P.pos.z) + lerp(-1.42, -0.2, lay / 1.32) + Math.sin(elapsed * 2) * 0.04; if (!promptText) showPrompt('Swimming · Shift = faster · E near a boat to get in'); } else P.lay = 0;
@@ -3212,7 +3231,7 @@ function updatePolice(dt) {
   if (inRegion2(P.pos.x, P.pos.z)) { townWanted(dt); return; }
   const want = [0, 1, 2, 3, 5, 6][wanted]; let count = 0; for (const v of vehicles) if (v.role === 'police' && v.alive) count++;
   if (count < want && Math.random() < dt * 0.8) spawnPolice();
-  seen = near < 75;
+  seen = near < (P.crouch && !P.car ? 32 : 75); // crouching hides you
   if (seen) evadeT = 0; else { evadeT += dt; if (evadeT > 6 + wanted * 2.5) { wanted--; heat = LEVELS[wanted]; evadeT = 0; if (wanted === 0) { clearWanted(); toast('You lost the cops'); } } }
   const pSpeed = P.car ? Math.abs(fwdSpeed(P.car)) : 0;
   if (nearV && near < 7.5 && pSpeed < 2.5 && playerDownT <= 0 && godT <= 0) { bustT += dt; showPrompt('Police! Move or get cuffed…'); if (bustT > 2.6) { bustT = 0; playerDown('CUFFED'); } } else bustT = Math.max(0, bustT - dt);
@@ -3235,13 +3254,13 @@ function maintainPopulation() {
   let traffic = 0; for (const v of vehicles) if (v.role === 'traffic') traffic++;
   if (traffic < TRAFFIC_N) spawnTraffic(started ? 90 : 0);
   for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > 330 * 330) removeVehicle(v);
-  if (peds.length < PED_N) spawnPed(started);
+  if (peds.length < PED_N * (night > 0.7 ? 0.6 : 1)) spawnPed(started); // fewer people late at night
   for (const p of peds.slice()) if (!p.warden && !p.gang && !p.local && dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 300 * 300) removePed(p);
 }
 function update(dt) {
   elapsed += dt; edgeLook(dt);
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (life) life.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -3533,7 +3552,9 @@ function shopRow(title, desc, price, fn, disabled) {
   row.append(b, s, btn); $('shopList').append(row);
 }
 function renderShop() {
-  const s = shopNow; $('shopTitle').textContent = s.name; $('shopList').innerHTML = ''; $('shopMoney').textContent = 'Your cash: ' + fmtMoney(P.money);
+  const s = shopNow; if (!s) return; $('shopTitle').textContent = s.name; $('shopList').innerHTML = ''; $('shopMoney').textContent = 'Your cash: ' + fmtMoney(P.money);
+  if (life && life.renderShop(s, shopRow)) return;
+  if (s.id === 'choice') { ENDINGS.forEach((o, i) => shopRow(o.title, o.desc, 0, () => pickEnding(i))); return; }
   if (s.id === 'show') {
     for (const c of SHOWROOM) shopRow(KINDS[c.kind].name, c.desc + ' · top speed ' + Math.round(KINDS[c.kind].max * 3.6) + ' km/h', c.price, () => buyCar(c));
   } else if (s.id === 'food') { renderDesiFood(s);
@@ -3554,7 +3575,7 @@ function openShop(s) {
   shopNow = s; shopOpen = true; for (const k in keys) keys[k] = false; fireHeld = false; aimHeld = false;
   $('shopPanel').hidden = false; renderShop(); if (document.pointerLockElement) document.exitPointerLock();
 }
-function closeShop() { if (!shopOpen) return; shopOpen = false; shopNow = null; $('shopPanel').hidden = true; last = performance.now(); uiClosed(); }
+function closeShop() { if (!shopOpen || (shopNow && shopNow.id === 'choice')) return; shopOpen = false; shopNow = null; $('shopPanel').hidden = true; last = performance.now(); uiClosed(); }
 $('shopClose').addEventListener('click', closeShop);
 function buyCar(c) {
   const s = shopNow && shopNow.id === 'show' ? shopNow : SHOPS[0]; const x = s.x, z = s.z + 9; const cc = { x, z }; collideCircle(cc, 2.5);
@@ -4011,6 +4032,7 @@ function updateHeldGun() {
     const aiming = aimHeld || fireHeld; const heavy = want === 'rpg' || want === 'minigun';
     if (aiming || heavy) { cur.g.position.set(heavy ? 0.28 : 0.22, heavy ? 1.42 : 1.36, 0.42); cur.g.rotation.set(-camPitch * 0.5 + 0.05, 0, 0); }
     else { cur.g.position.set(0.26, 0.92, 0.12); cur.g.rotation.set(0.9, 0, 0); }
+    cur.g.position.y -= (o.crouchK || 0) * 0.32;
   }
 }
 function holster() { if (P.weapon !== 'fist') { P.weapon = 'fist'; toast('Weapon put away'); } }
@@ -6032,7 +6054,7 @@ SHOWROOM.push(
 );
 
 /* ================= people at work: hand-made work poses (typing, hammering, sweeping, phone calls…) ================= */
-const WORK_BONES = ['LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'RightHand'];
+const WORK_BONES = ['Spine', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'RightHand'];
 function bonesOf(model) {
   if (model.userData.wb) return model.userData.wb; const b = {};
   model.traverse((o) => { if (o.isBone) for (const n of WORK_BONES) if (!b[n] && o.name.endsWith(n)) b[n] = o; });
@@ -6066,6 +6088,7 @@ function setWork(p, kind) {
     else if (k === 'sweep') { const s = 0.45 * Math.sin(t * 2.4); arms(D(0.6, -0.05 + s, -0.75), D(0.8, s, -0.6), D(0.55, 0.1 + s, -0.8), D(0.8, s, -0.6)); }
     else if (k === 'phone') arms(null, null, D(0.15, 0.55, -0.7), D(-0.05, -0.35, 0.95));
     else if (k === 'talk') { const s = Math.sin(t * 3), s2 = Math.sin(t * 2.3 + 1); arms(D(0.35, -0.3, -0.85), D(1, -0.25, 0.1 + 0.3 * s2), D(0.35, 0.3, -0.85), D(1, 0.25, 0.1 + 0.3 * s)); }
+    else if (k === 'dance') { const s = Math.sin(t * 6.2), s2 = Math.cos(t * 3.1); model.position.y = -0.05 * Math.abs(s); arms(D(0.4, -0.7, 0.2 + 0.4 * s), D(0.3, -0.3, 1), D(0.4, 0.7, 0.2 - 0.4 * s), D(0.3, 0.3, 1)); if (B.LeftUpLeg) { aimBone(B.LeftUpLeg, D(0.18 + 0.16 * s, -0.2, -1)); aimBone(B.RightUpLeg, D(0.18 - 0.16 * s, 0.2, -1)); } if (B.Spine) aimBone(B.Spine, D(0.05, 0.16 * s2, 1)); }
     else if (k === 'guard') arms(D(0.4, 0.2, -0.85), D(0.25, 1, 0.08), D(0.4, -0.2, -0.85), D(0.25, -1, 0.12));
     else if (k === 'pour') { const s = Math.max(0, Math.sin(t * 1.4)); arms(D(0.55, -0.15, -0.8), D(1, 0, -0.2), D(0.7, 0.1, -0.45), D(0.8, -0.1, 0.05 + 0.35 * s)); }
     else if (k === 'fish') arms(D(0.7, -0.1, -0.45), D(1, 0.1, 0.35), D(0.7, 0.1, -0.45), D(1, -0.1, 0.35));
@@ -6580,6 +6603,17 @@ MISSIONS.yarwish.push(
 );
 
 /* ---------- FINALE: THE BIG HEIST (any hero, after all three stories) ---------- */
+// the last decision: three endings
+const ENDINGS = [
+  { title: 'BHAI-CHAARA', desc: 'Paisa teeno mein barabar baanto. Har kisi ko +$80,000', end: 'Teen dost, ek shehar.', col: '#5fdc7a', lines: [['DANIYAL', 'Teen hisse. Barabar. Bas.'], ['YARWISH', 'Isi liye tu mera bhai hai.']], fn() { for (const k in players) if (players[k] !== P) players[k].money += 80000; addMoney(80000); } },
+  { title: 'SHEHAR KE HERO', desc: 'Aadha paisa hospital ko daan karo. Police sab bhool jati hai, zindagi bhar muft ilaaj', end: 'Los Azules tumhe yaad rakhega.', col: '#4fb3ff', lines: [['DANIYAL', 'Yeh paisa logon ka tha. Aadha hospital jayega.'], ['JARVIS', 'Pehli baar kuch sahi kiya hai humne.']], fn() { addMoney(-Math.min(P.money, 125000)); clearWanted(); } },
+  { title: 'AKELA BAADSHAH', desc: 'Sab paisa khud rakho: +$250,000. Lekin police ko khabar ho chuki hai', end: 'Taaj mila, dost gaye.', col: '#ff4d4d', lines: [['DANIYAL', 'Maaf karna. Is shehar ka ek hi baadshah hota hai.'], ['JARVIS', 'Bhaago! Kisi ne police ko bula liya hai!']], fn() { addMoney(250000); setWantedMin(4); } },
+];
+let ending = null; try { ending = localStorage.getItem('dsatcity_ending'); } catch (e) { /* storage blocked */ }
+function pickEnding(i) {
+  const o = ENDINGS[i]; shopNow = { id: 'done', name: '' }; closeShop(); ending = String(i); try { localStorage.setItem('dsatcity_ending', ending); } catch (e) { /* storage blocked */ }
+  cutscene([orbitShot(P.pos.x, P.pos.z, 2.4, 6, 0.2, 1.4, 6, [o.lines[0]]), { from: [P.pos.x, 50, P.pos.z + 40], to: [P.pos.x, 130, P.pos.z + 120], look: [P.pos.x, 0, P.pos.z], dur: 6, lines: [o.lines[1]] }], () => { o.fn(); save(); saveAll(); banner('THE END: ' + o.title, o.end + ' Free roam jaari hai!', o.col, 7); });
+}
 const storyDone = (k) => progress[k] >= MISSIONS[k].length - 1;
 const HEIST = { title: 'THE BIG HEIST', reward: 250000, finale: true, where: () => [SAFEHOUSE[0] + 4, SAFEHOUSE[1]],
   requires: () => ['daniyal', 'jarvis', 'yarwish'].every(storyDone),
@@ -6610,7 +6644,7 @@ const HEIST = { title: 'THE BIG HEIST', reward: 250000, finale: true, where: () 
       cutscene([
         orbitShot(P.pos.x, P.pos.z, 2.3, 6, 0.4, 1.5, 6, [['YARWISH', 'Dhai lakh dollar... Amenda ko kya bataun?'], ['DANIYAL', 'Bata dena bank ne loan de diya.']]),
         { from: [P.pos.x, 60, P.pos.z + 40], to: [P.pos.x, 140, P.pos.z + 120], look: [P.pos.x, 0, P.pos.z], dur: 6, lines: [['JARVIS', 'Raza Malik ka khel khatam. Los Azules ab hamara hai.']] },
-      ], () => { if (mission && mission.def === HEIST) { passMission(); for (const k of ['daniyal', 'jarvis', 'yarwish']) progress[k] = MISSIONS[k].length; save(); banner('THE END', 'Kahani khatam — shehar ab tumhara hai. Free roam jaari hai!', '#ffd27a', 6); } });
+      ], () => { if (mission && mission.def === HEIST) { passMission(); for (const k of ['daniyal', 'jarvis', 'yarwish']) progress[k] = MISSIONS[k].length; save(); openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); } });
     }
   },
   cleanup(m) { dropCrew(m.data.g); },
@@ -6675,6 +6709,10 @@ try {
     town.go = goTown; CHEATS.push({ code: 'SAKURA', num: '9200', desc: 'Travel to Sakura Town (or drive east past the city)', fn: goTown });
     const hop = (x, z, a) => () => { if (curHouse || P.car || P.heli || P.ride) { toast('Get out first', 2.5); return; } P.pos.set(x, 0, z); P.y = groundY(x, z); P.vy = 0; P.face = camYaw = a; };
     if (coral) CHEATS.push({ code: 'CORAL', num: '9400', desc: 'Visit Coral Plaza (murals, car park, old town)', fn: hop(-430, 219, -Math.PI / 2) });
+    if (window.DSAT_LIFE) try {
+      life = window.DSAT_LIFE.install(Object.assign({}, tctx, { aimBone, bonesOf, pointBlocked, axisGreen, greenLeft, blockMin, BLOCK, N, HALF, SHORE, WX, A, $, keys, players, roomLight, isSea, onPier, inBlock, dist2, noiseHit, emit, toast, banner, addMoney, showPrompt, roadSpot, fwdSpeed, enterVehicle, exitVehicle, closeShop, nosCap, undent, gps: (x, z) => { gpsWaypoint = x == null ? null : { x, z }; gpsCache = null; if (gpsWaypoint) setMarker(wpMarker, x, z); wpMarker.visible = false; } }), town.kit);
+      CHEATS.push({ code: 'SUNSET', num: '9600', desc: 'Sunset Road: petrol pump, fire station, restaurant, club, clothes', fn: hop(320, -141, Math.PI / 2) }, { code: 'FOREST', num: '9700', desc: 'Forest camp behind Sunset Road', fn: hop(410, -236, Math.PI) }, { code: 'ISLAND', num: '9800', desc: 'Palm Island in the south sea', fn: hop(-180, 612, 0) });
+    } catch (e) { console.warn('life off', e); }
     CHEATS.push({ code: 'BOAT', num: '9500', desc: 'Go to the boats at the pier', fn: hop(PIER.x + 3.8, SHORE + 30, 0) });
     if (prison) CHEATS.push({ code: 'PRISON', num: '9300', desc: 'Visit the State Prison', fn: () => { if (curHouse || P.car || P.heli || P.ride) { toast('Get out first', 2.5); return; } P.pos.set(310, 0, 74); P.y = 0; P.face = camYaw = Math.PI / 2; } });
   }
@@ -6709,6 +6747,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();

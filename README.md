@@ -10,7 +10,9 @@ An original open-world 3D browser game. Play as Daniyal, Jarvis and Yarwish: sto
 
 **Open world:** there are no invisible walls at the beach or around the city. Swim, take a boat or jet ski from the pier (cheat `BOAT`), or fly the helicopter north to the other countries. The display shows the direction and distance.
 
-**Keys added:** `E` open a locked car quietly, `R` smash its window, `Y` hook or release a car with the tow truck, hold `Z` for slow motion, `4` medkit, `5` energy drink, `Q` weapon wheel.
+**Sunset Road** (cheat `SUNSET`): petrol pump, fire station with a firefighter job, restaurant, night club and a clothes shop. Behind it is a forest camp (cheat `FOREST`), and two islands lie in the south sea (cheat `ISLAND`). The story now has three endings.
+
+**Keys added:** `N` crouch, `R` in a car changes the radio station, `E` open a locked car quietly, `R` smash its window, `Y` hook or release a car with the tow truck, hold `Z` for slow motion, `4` medkit, `5` energy drink, `Q` weapon wheel.
 
 The 26 realistic people come from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence, see `lib/rb/LICENSE.txt`).
 
