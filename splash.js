@@ -3,12 +3,12 @@
 window.DSAT_SPLASH = { install(ctx) {
   'use strict';
   const { T, WX, tfbm, HALF, ROAD } = ctx, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), fr = (q) => q - Math.floor(q), R = (a, b) => a + Math.random() * (b - a);
-  const drops = ctx.pool(900), S = { drops: 0, bursts: 0, soaked: 0 }, vel = new T.Vector3(); let sndT = 0, footT = 0, heroT = 0;
+  const drops = ctx.pool(1400), S = { drops: 0, bursts: 0, soaked: 0 }, vel = new T.Vector3(); let sndT = 0, footT = 0, heroT = 0;
   const paved = (x, z) => Math.abs(x) < HALF + ROAD / 2 && Math.abs(z) < HALF + ROAD / 2 ? !ctx.inBlock(x, z) : Math.abs(z + 148) < 6 && x > 295 && x < 502;
   function puddle(x, z) { return clamp((tfbm(fr(x / 72), 1 - fr(z / 72), 4, 5, 5) - 0.47) * 7, 0, 1); } // 0 = no standing water, 1 = deep
   function depth(x, z) { const wet = Math.min(1, WX.rain * 1.4); return wet < 0.05 || !paved(x, z) ? 0 : wet * (0.1 + 0.9 * puddle(x, z)); }
-  function drop(x, y, z, vx, vy, vz, size, life) { S.drops++; drops.emit(3, x, y, z, vx, vy, vz, life, size, 0.95, 1.05, 1.15); }
-  function mist(x, y, z, vx, vy, vz, size) { drops.emit(0, x, y, z, vx, vy, vz, 0.55, size, 0.95, 1.02, 1.1); }
+  function drop(x, y, z, vx, vy, vz, size, life) { S.drops++; drops.emit(3, x, y, z, vx, vy, vz, life, size * 1.7, 1.22, 1.3, 1.36); }
+  function mist(x, y, z, vx, vy, vz, size) { drops.emit(0, x, y, z, vx, vy, vz, 0.7, size * 1.25, 1.1, 1.18, 1.24); }
   function soak(p, v, mine) {
     p.soakT = 9; S.soaked++; for (let i = 0; i < 16; i++) drop(p.pos.x + R(-0.3, 0.3), p.pos.y + R(0.8, 1.9), p.pos.z + R(-0.3, 0.3), R(-1.5, 1.5), R(0.5, 2.5), R(-1.5, 1.5), R(0.1, 0.2), 0.7);
     if (p.state === 'walk' || p.state === 'pause') { p.state = 'pause'; p.timer = 5; p.h.rotation.y = Math.atan2(v.pos.x - p.pos.x, v.pos.z - p.pos.z); }
@@ -26,7 +26,7 @@ window.DSAT_SPLASH = { install(ctx) {
         if (Math.random() < amt * dt * 30) mist(x, v.pos.y + 0.3, z, vel.x * 0.2 + rx * s * 1.5, 0.9, vel.z * 0.2 + rz * s * 1.5, 0.5 + amt * 0.7);
       }
       if (big > 0.55 && (v.wetD || 0) < 0.35) { // just hit a deep puddle: a sheet of water on both sides
-        S.bursts++; for (const s of [-1, 1]) for (let i = 0; i < (mine ? 34 : 14); i++) { const side = s * R(2, 3 + big * 6); drop(v.pos.x + fx * v.cfg.L * R(0.1, 0.4) + rx * s * half, v.pos.y + 0.12, v.pos.z + fz * v.cfg.L * R(0.1, 0.4) + rz * s * half, vel.x * 0.35 + rx * side, R(1.5, 2.5 + big * 4), vel.z * 0.35 + rz * side, R(0.12, 0.34), R(0.5, 1)); }
+        S.bursts++; for (const s of [-1, 1]) for (let i = 0; i < (mine ? 80 : 26); i++) { if (i % 6 === 0) mist(v.pos.x + fx * v.cfg.L * 0.25 + rx * s * half, v.pos.y + 0.4, v.pos.z + fz * v.cfg.L * 0.25 + rz * s * half, vel.x * 0.3 + rx * s * R(1, 5), R(1, 3.2), vel.z * 0.3 + rz * s * R(1, 5), 0.9); const side = s * R(2, 3 + big * 6); drop(v.pos.x + fx * v.cfg.L * R(0.1, 0.4) + rx * s * half, v.pos.y + 0.12, v.pos.z + fz * v.cfg.L * R(0.1, 0.4) + rz * s * half, vel.x * 0.35 + rx * side, R(1.5, 2.5 + big * 4), vel.z * 0.35 + rz * side, R(0.12, 0.34), R(0.5, 1)); }
         if (sndT <= 0) { sndT = 0.2; const near = 1 - Math.sqrt(dx * dx + dz * dz) / 70; ctx.noiseHit(0.55, 1300, 0.5 * big * near, 'bandpass'); ctx.noiseHit(0.3, 420, 0.35 * big * near); }
       } else if (mine && big > 0.25 && sndT <= 0) { sndT = 0.16; ctx.noiseHit(0.24, 1700, 0.14 * big, 'bandpass'); }
       v.wetD = v.wetD == null ? big : v.wetD + (big - v.wetD) * Math.min(1, dt * 6); if (big < 0.35 || sp < 6) continue;
