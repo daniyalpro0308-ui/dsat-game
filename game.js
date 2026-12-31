@@ -603,7 +603,7 @@ var jail = null, bol = null; // prison and station inside (jail.js), people who 
 var life = null; // sunset road, forest, islands and street life (life.js)
 let planeFloor = null; // the cabin you are flying in (set while aboard)
 function groundY(x, z) {
-  if (curHouse && curHouse.isTrain) return curHouse.floorY;
+  if (rail && rail.riding) return rail.floorY;
   if (planeFloor && Math.abs(x - planeFloor.ox) < 3 && Math.abs(z - planeFloor.oz) < 14) return planeFloor.floorY;
   if (onPier(x, z)) return z < PIER.z0 + 12 ? lerp(0.3, PIER.y, (z - PIER.z0) / 12) : PIER.y;
   if (onDock(x, z)) return DOCK.y;
@@ -1143,13 +1143,13 @@ let P = players.daniyal;
 
 /* ================= vehicles ================= */
 const KINDS = {
-  sedan: { L: 4.6, W: 1.9, H: 0.72, cab: [1.72, 0.62, 2.3, -0.15], max: 44, acc: 12, name: 'MERIDIAN' },
-  sport: { L: 4.45, W: 2.0, H: 0.58, cab: [1.7, 0.5, 1.85, -0.25], max: 60, acc: 18, name: 'VORTEX GT' },
-  suv: { L: 4.9, W: 2.05, H: 0.95, cab: [1.92, 0.75, 2.9, -0.25], max: 42, acc: 11.5, name: 'BASTION' },
-  van: { L: 5.3, W: 2.1, H: 1.0, cab: [2.0, 0.9, 1.2, 1.55], max: 34, acc: 8.5, name: 'HAULER' },
-  taxi: { L: 4.6, W: 1.9, H: 0.72, cab: [1.72, 0.62, 2.3, -0.15], max: 42, acc: 11.5, name: 'CITY CAB' },
-  police: { L: 4.7, W: 1.95, H: 0.72, cab: [1.74, 0.62, 2.3, -0.15], max: 54, acc: 15.5, name: 'INTERCEPTOR' },
-  muscle: { L: 4.8, W: 2.0, H: 0.7, cab: [1.7, 0.55, 2.1, -0.35], max: 55, acc: 16.5, name: 'BRAWLER' },
+  sedan: { L: 4.95, W: 1.94, H: 0.63, cab: [1.7, 0.5, 2.3, -0.2], max: 44, acc: 12, name: 'MERIDIAN' },
+  sport: { L: 4.6, W: 2.0, H: 0.52, cab: [1.66, 0.42, 1.85, -0.25], max: 60, acc: 18, name: 'VORTEX GT' },
+  suv: { L: 4.95, W: 2.04, H: 0.82, cab: [1.86, 0.66, 2.6, -0.25], max: 42, acc: 11.5, name: 'BASTION' },
+  van: { L: 5.3, W: 2.1, H: 0.86, cab: [1.98, 0.95, 0.7, 1.55], max: 34, acc: 8.5, name: 'HAULER' },
+  taxi: { L: 4.95, W: 1.94, H: 0.63, cab: [1.7, 0.5, 2.3, -0.2], max: 42, acc: 11.5, name: 'CITY CAB' },
+  police: { L: 4.95, W: 1.94, H: 0.63, cab: [1.7, 0.5, 2.3, -0.2], max: 54, acc: 15.5, name: 'INTERCEPTOR' },
+  muscle: { L: 4.95, W: 1.98, H: 0.6, cab: [1.66, 0.47, 2.1, -0.35], max: 55, acc: 16.5, name: 'BRAWLER' },
   bike: { L: 2.2, W: 0.9, H: 0.55, cab: [0.5, 0.3, 0.6, -0.2], max: 60, acc: 21, name: 'SPEEDSTER', two: true },
   desibike: { L: 2.1, W: 0.85, H: 0.55, cab: [0.5, 0.3, 0.6, -0.2], max: 30, acc: 13, name: 'PATAKA 100', two: true },
   auto: { L: 2.9, W: 1.45, H: 1.2, cab: [1.2, 0.9, 1.4, 0.35], max: 21, acc: 9, name: 'DSAT AUTO RICKSHAW', desi: true },
@@ -1176,7 +1176,7 @@ const RIM_GEO = (() => {
   for (let i = 0; i < 5; i++) { const a0 = (i * 2 * Math.PI) / 5 + 0.2, a1 = ((i + 1) * 2 * Math.PI) / 5 - 0.2; const h = new T.Path(); h.absarc(0, 0, 0.205, a0, a1, false); h.absarc(0, 0, 0.075, a1, a0, true); sh.holes.push(h); }
   const g = new T.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.012, bevelSegments: 2, curveSegments: 14 }); g.translate(0, 0, -0.1); g.rotateY(Math.PI / 2); return g;
 })();
-const TRAFFIC_COLORS = [0x6b1420, 0x7a1526, 0xd9d9d9, 0x1b1b1b, 0x8a1c1c, 0x1d4e89, 0x6b7a8f, 0xf0f0f0, 0x2f5233, 0xb8860b, 0x5a189a, 0xc0c4c8, 0x7b3f00];
+const TRAFFIC_COLORS = [0xb9bdc2, 0x9a9ea3, 0x3a3f45, 0xe9e9e6, 0x6b1420, 0x7a1526, 0xd9d9d9, 0x1b1b1b, 0x8a1c1c, 0x1d4e89, 0x6b7a8f, 0xf0f0f0, 0x2f5233, 0xb8860b, 0x5a189a, 0xc0c4c8, 0x7b3f00];
 const SHIRTS = [0xc0392b, 0x2980b9, 0x27ae60, 0xf39c12, 0x8e44ad, 0xecf0f1, 0x34495e, 0xd35400, 0x16a085, 0xe84393];
 
 const bodyGeoCache = {};
@@ -1190,6 +1190,7 @@ function extrudeShape(sh, width, bevel) {
   g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-Math.PI / 2); g.computeVertexNormals(); return g;
 }
 const ARCH_GEO = new T.TorusGeometry(0.5, 0.045, 6, 14, Math.PI); ARCH_GEO.rotateY(Math.PI / 2);
+const whiteMat = M(0xf2f2f2, { roughness: 0.35 });
 const plateMat = M(0xf2f2f2, { roughness: 0.4 });
 function carGeos(kind) {
   if (bodyGeoCache[kind]) return bodyGeoCache[kind];
@@ -1215,13 +1216,13 @@ function makeCar(kind, color) {
   const k = KINDS[kind], g = new T.Group(); const paint = M(color, { metalness: 0.55, roughness: 0.28 });
   const geos = carGeos(kind); const by = 0.33 + k.H / 2, topY = 0.33 + k.H; const [cw, ch, cl, cz] = k.cab;
   const bodyM = new T.Mesh(geos.body, paint); bodyM.castShadow = true; g.add(bodyM);
-  if (kind === 'van') {
+  if (kind === 'van' && !geos.roof) {
     const cab = new T.Mesh(geos.cabin, paint); cab.castShadow = true; g.add(cab);
     box(g, k.W * 0.9, ch * 0.7, 0.05, glassMat, 0, topY + ch * 0.45, cz + cl / 2 + 0.02, false);
     for (const sx of [-1, 1]) box(g, 0.04, ch * 0.6, 0.9, glassMat, sx * (k.W / 2 + 0.005), topY + ch * 0.5, cz, false);
   } else {
     const cab = new T.Mesh(geos.cabin, glassMat); cab.castShadow = true; g.add(cab);
-    if (geos.roof) window.DSAT_CARS.dress(T, g, k, kind, geos, { paint, chrome: chromeMat, dark: trimMat, head: headMat, tail: tailMat }, box);
+    if (geos.roof) window.DSAT_CARS.dress(T, g, k, kind, geos, { paint, chrome: chromeMat, dark: trimMat, line: grilleMat, white: whiteMat, head: headMat, tail: tailMat }, box);
     else box(g, cw * 0.98, 0.07, cl * 0.98, paint, 0, topY + ch + 0.02, cz);
   }
   if (!geos.roof) {
@@ -1235,11 +1236,11 @@ function makeCar(kind, color) {
   }
   }
   if (kind === 'police') {
-    for (const sx of [-1, 1]) box(g, 0.02, k.H * 0.6, 1.9, M(0xf2f2f2), sx * (k.W / 2 + 0.01), by + 0.02, 0.1, false);
+    if (!geos.roof) for (const sx of [-1, 1]) box(g, 0.02, k.H * 0.6, 1.9, M(0xf2f2f2), sx * (k.W / 2 + 0.01), by + 0.02, 0.1, false);
     box(g, 1.25, 0.12, 0.3, trimMat, 0, topY + ch + 0.12, cz);
     box(g, 0.55, 0.14, 0.26, sirenR, 0.32, topY + ch + 0.2, cz, false); box(g, 0.55, 0.14, 0.26, sirenB, -0.32, topY + ch + 0.2, cz, false);
   }
-  if (kind === 'taxi') { box(g, 0.75, 0.24, 0.32, new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd21f, emissiveIntensity: 0.6 }), 0, topY + ch + 0.17, cz, false); for (const sx of [-1, 1]) box(g, 0.02, 0.1, k.L * 0.7, M(0x111111), sx * (k.W / 2 + 0.01), by + 0.1, 0, false); }
+  if (kind === 'taxi') { box(g, 0.75, 0.24, 0.32, new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd21f, emissiveIntensity: 0.6 }), 0, topY + ch + 0.17, cz, false); if (!geos.roof) for (const sx of [-1, 1]) box(g, 0.02, 0.1, k.L * 0.7, M(0x111111), sx * (k.W / 2 + 0.01), by + 0.1, 0, false); }
   if ((kind === 'sport' || kind === 'muscle') && !geos.roof) {
     box(g, k.W * 0.9, 0.05, 0.36, paint, 0, topY + 0.22, -k.L / 2 + 0.28); for (const sx of [-0.6, 0.6]) box(g, 0.06, 0.24, 0.1, trimMat, sx, topY + 0.1, -k.L / 2 + 0.28, false);
     if (kind === 'muscle') { box(g, 0.7, 0.12, 1.1, trimMat, 0, topY - 0.02, k.L / 2 - 0.9); for (const sx of [-0.3, 0.3]) box(g, 0.14, 0.02, k.L * 0.95, M(0xf5f5f5), sx, topY - 0.06, 0, false); }
@@ -1255,7 +1256,7 @@ function makeCar(kind, color) {
   if (!geos.roof) for (const sx of [-1, 1]) { box(g, 0.01, k.H * 0.7, 0.02, trimMat, sx * (k.W / 2 + 0.004), by + 0.02, cz + cl / 2 + 0.05, false); box(g, 0.01, k.H * 0.7, 0.02, trimMat, sx * (k.W / 2 + 0.004), by + 0.02, cz - 0.15, false); box(g, 0.02, 0.03, 0.18, rimMat, sx * (k.W / 2 + 0.01), by + 0.15, cz + 0.4, false); }
   const drv = new T.Group();
   box(drv, 0.42, 0.45, 0.26, M(pick(SHIRTS)), 0, 0, 0, false); box(drv, 0.22, 0.24, 0.22, M(pick([0xc08559, 0xe2ae8b, 0x8a5a3c, 0xf1c9a5])), 0, 0.36, 0, false);
-  drv.position.set(0.42, topY + 0.1, cz + 0.15); drv.visible = false; g.add(drv);
+  drv.position.set(0.42, topY + Math.min(0.1, ch - 0.56), cz + (geos.roof ? 0.05 : 0.15)); drv.visible = false; g.add(drv);
   return { group: g, wheels, fronts, driverMesh: drv, paint };
 }
 function makeCarOld(kind, color) {
@@ -1356,10 +1357,11 @@ function upgradeCar(c, kind) {
   for (const m of g.children) if (m.isMesh && m.material === glassMat) m.material = realGlass;
   const two = k.two, belt = 0.33 + k.H, [cw, ch, cl, cz] = k.cab;
   // interior you can see through the glass
-  if (!two && !k.desi && kind !== 'van') {
-    for (const sx of [-0.42, 0.42]) { box(g, 0.46, 0.12, 0.48, seatMat, sx, belt - 0.12, cz + 0.12, false); const bk = box(g, 0.46, 0.6, 0.1, seatMat, sx, belt + 0.16, cz - 0.16, false); bk.rotation.x = -0.18; }
+  const lofted = !!(window.DSAT_CARS && window.DSAT_CARS.has(kind)), sh0 = Math.min(0.6, ch + 0.02);
+  if (!two && !k.desi && (lofted || kind !== 'van')) {
+    for (const sx of [-0.42, 0.42]) { box(g, 0.46, 0.12, 0.48, seatMat, sx, belt - 0.12, cz + 0.12, false); const bk = box(g, 0.46, sh0, 0.1, seatMat, sx, belt - 0.14 + sh0 / 2, cz - 0.16, false); bk.rotation.x = -0.18; }
     if (cl > 1.9) { box(g, cw * 0.86, 0.12, 0.5, seatMat, 0, belt - 0.12, cz - 0.75, false); box(g, cw * 0.86, 0.55, 0.1, seatMat, 0, belt + 0.14, cz - 1.02, false); }
-    box(g, cw * 0.92, 0.2, 0.32, dashMat, 0, belt + 0.02, cz + cl / 2 + 0.12, false);
+    box(g, cw * 0.92, 0.2, 0.32, dashMat, 0, belt + (lofted ? -0.03 : 0.02), cz + cl / 2 + (lofted ? -0.05 : 0.12), false);
     const sw = new T.Mesh(STEER_GEO, dashMat); sw.position.set(0.42, belt + 0.22, cz + cl / 2 - 0.12); sw.rotation.x = -0.35; g.add(sw);
   }
   if (!two && !k.desi && !(window.DSAT_CARS && window.DSAT_CARS.has(kind))) {
@@ -2681,7 +2683,7 @@ function routeCps(route) {
   return cps;
 }
 const passenger = new T.Group(); box(passenger, 0.4, 0.45, 0.26, M(0xb0124f), 0, 0, 0, false); box(passenger, 0.22, 0.24, 0.22, M(0xe2ae8b), 0, 0.36, 0, false); box(passenger, 0.26, 0.34, 0.1, M(0x3a1f10), 0, 0.33, -0.12, false);
-function amendaToCar(v) { if (HUMAN) { v.group.add(passenger); passenger.position.set(-0.42, 0.33 + v.cfg.H + 0.1, v.cfg.cab[3] + 0.15); } v.group.add(amenda); amenda.position.set(-0.42, v.cfg.H + 0.33 - 1.47, v.cfg.cab[3] + 0.1); amenda.rotation.set(0, 0, 0); seatHuman(amenda); }
+function amendaToCar(v) { if (HUMAN) { v.group.add(passenger); passenger.position.set(-0.42, v.driverMesh.position.y, v.cfg.cab[3] + 0.15); } v.group.add(amenda); amenda.position.set(-0.42, v.cfg.H + 0.33 - 1.47, v.cfg.cab[3] + 0.1); amenda.rotation.set(0, 0, 0); seatHuman(amenda); }
 function amendaOut(x, z, face) { if (passenger.parent) passenger.parent.remove(passenger); if (amenda.userData.model) amenda.userData.model.visible = true; if (amenda.parent !== scene) { amenda.parent.remove(amenda); scene.add(amenda); } amenda.position.set(x, groundY(x, z), z); amenda.rotation.set(0, face || 0, 0); animateHuman(amenda, 0, 0); }
 
 const MISSIONS = {

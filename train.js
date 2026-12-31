@@ -122,5 +122,5 @@ window.DSAT_TRAIN = { install(ctx, kit) {
     }
     if (!room && !P.car && !P.heli) { const st = atGate(); if (st) ctx.prompt(S.ticket && S.ticket.from === st.id ? '🚆 E: train mein baitho · ' + stations[S.ticket.to].name : '🚆 Pehle counter se ticket lo (hara marker)'); }
   }
-  return { update, board, desk, go, stations, group, state: S, seats, cab, price, get riding() { return riding ? cab : null; } };
+  return { floorY: FY, update, board, desk, go, stations, group, state: S, seats, cab, price, get riding() { return riding ? cab : null; } };
 } };
