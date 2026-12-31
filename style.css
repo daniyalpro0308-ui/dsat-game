@@ -57,7 +57,7 @@ button{font-family:inherit;cursor:pointer}
 #prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:9px 16px;background:var(--glass);border-radius:8px;font:600 14px Inter;white-space:nowrap}
 #subtitle{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);max-width:min(760px,90vw);text-align:center;font:600 20px Inter;text-shadow:0 2px 4px #000,0 0 10px #000}
 #subtitle b{margin-right:8px}
-#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:10px 18px;background:var(--glass);border-radius:8px;font:600 15px Inter;text-align:center}
+#toast{position:absolute;left:50%;top:max(22%,136px);transform:translateX(-50%);padding:10px 18px;background:var(--glass);border-radius:8px;font:600 15px Inter;text-align:center}
 #banner{position:absolute;left:0;right:0;top:36%;text-align:center;padding:18px 0;background:linear-gradient(90deg,transparent,rgba(0,0,0,.7) 30%,rgba(0,0,0,.7) 70%,transparent)}
 .b-title{font:700 clamp(36px,7vw,72px) Oswald,Impact,sans-serif;letter-spacing:.06em;color:var(--accent);text-shadow:0 4px 14px #000}
 .b-sub{font:600 18px Inter;color:#fff;margin-top:4px}
@@ -315,3 +315,36 @@ body.pad-on .speedo .boost{align-items:center}
 
 /* model credits on the start card */
 .credits { margin: 10px 0 0; font-size: 10px; line-height: 1.4; opacity: 0.55; text-align: center; }
+
+/* vitals (top left) and glass weapon wheel */
+#vitals{position:absolute;left:24px;top:20px;display:grid;gap:7px;z-index:8}
+#vitals div{display:flex;align-items:center;gap:8px}
+#vitals span{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:rgba(12,14,20,.8);font-size:12px;color:#fff}
+#vitals i{display:block;width:210px;height:13px;border-radius:3px;background:rgba(12,14,20,.62);border:2px solid rgba(12,14,20,.75);overflow:hidden}
+#vitals .v-s i{width:166px}#vitals .v-f i{width:146px}
+#vitals u{display:block;height:100%;width:100%;transition:width .15s}
+#vitals .v-h span{color:#ff9fc0}#vitals .v-h u{background:#f58fb4}
+#vitals .v-s span{color:#6fe3cf}#vitals .v-s u{background:#5ed8c4}#vitals.tired .v-s u{background:#e8793a}
+#vitals .v-f span{color:#b79bff}#vitals .v-f u{background:#9b7ff0}
+#topHp{display:none!important}
+.mission-card:not(.mode-card){top:112px}
+@media (max-height:760px) and (min-width:900px){body:not(.is-touch) .mission-card:not(.mode-card){left:284px;top:16px;width:300px;padding:10px 14px}.mission-card:not(.mode-card) h2{font-size:19px}}
+.money{color:#fff}
+.bars .bar.health{display:none}
+body.is-touch #vitals{left:180px;top:10px;transform:scale(.75);transform-origin:left top}
+#weaponWheel{width:660px;height:500px;margin:-250px 0 0 -330px;z-index:9;max-width:none}
+#weaponWheel::before{content:"";position:absolute;inset:-150vh -150vw;background:rgba(8,10,16,.38);backdrop-filter:blur(7px)}
+.ww-ring{border-radius:0;background:none}
+.ww-item{width:112px;height:78px;margin:-39px 0 0 -56px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:16px;background:rgba(150,158,170,.24);border:1.5px solid rgba(255,255,255,.34);color:#fff}
+.ww-item i{font-size:27px}
+.ww-item b{font:600 14px Oswald;letter-spacing:.05em}
+.ww-item.off{opacity:.55}.ww-item.off i{font-size:22px;font-weight:300}
+.ww-item.sel{background:linear-gradient(180deg,rgba(245,143,180,.75),rgba(255,255,255,.55) 45%);border:3px solid #fff;color:#14161c;transform:scale(1.12)}
+.ww-center b{font-size:28px}.ww-center small{font-size:13px;color:#e4e7ee}
+.ww-tabs{position:absolute;left:50%;top:-52px;transform:translateX(-50%);display:flex;align-items:center;background:rgba(12,14,20,.6);border-radius:20px;font:600 14px Oswald;letter-spacing:.06em;white-space:nowrap}
+.ww-tabs b{background:#fff;color:#111;border-radius:20px;padding:5px 18px}.ww-tabs span{padding:5px 16px}
+.ww-items{position:absolute;left:50%;top:308px;transform:translateX(-50%);display:flex;gap:10px}
+.ww-items div{position:relative;width:62px;height:66px;border-radius:12px;background:rgba(12,14,20,.62);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;font:700 15px Oswald}
+.ww-items i{font-style:normal;font-size:22px}
+@media (max-height:640px){#weaponWheel{transform:translateY(18px) scale(.72)}}
+@media (max-width:760px){#weaponWheel{transform:scale(.56)}}
