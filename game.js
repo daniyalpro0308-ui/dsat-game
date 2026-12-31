@@ -595,6 +595,7 @@ function inBlock(x, z) {
   if (ux < 0 || uz < 0 || ux >= N * CELL - ROAD || uz >= N * CELL - ROAD) return false;
   return ux % CELL < BLOCK && uz % CELL < BLOCK;
 }
+var drift = null; // sliding, tyre marks, drift points (drift.js)
 var jail = null, bol = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
 var life = null; // sunset road, forest, islands and street life (life.js)
 let planeFloor = null; // the cabin you are flying in (set while aboard)
@@ -1569,6 +1570,7 @@ function driveVehicle(v, inp, dt) {
   let h = v.heading; let fx = Math.sin(h), fz = Math.cos(h);
   let fs = v.vel.x * fx + v.vel.z * fz, ls = v.vel.x * -fz + v.vel.z * fx;
   const k0 = v.cfg; const md = v.mods || { engine: 0 }; const boost = (v === P.car ? 1 + SK.drive / 1000 : 1) * (v === P.car && nitroT > 0 ? 1.9 : 1) * (v === P.car && boostOn ? 1.35 : 1) * (1 + 0.08 * md.engine); const k = { acc: k0.acc * boost * (v === P.car && boostOn ? 1.6 : 1) * (1 + 0.12 * md.engine), max: k0.max * boost }; const healthF = v.health < 25 ? 0.6 : 1;
+  if (drift && v === P.car && drift.step(v, inp, dt, k)) return;
   if (inp.throttle > 0) { if (fs < -0.5) fs += 26 * dt; else fs += k.acc * inp.throttle * healthF * dt * Math.max(0, 1 - fs / k.max); }
   else if (inp.throttle < 0) { if (fs > 0.5) fs -= 26 * dt; else fs -= k.acc * 0.55 * dt * Math.max(0, 1 + fs / (k.max * 0.3)); }
   else fs *= Math.exp(-0.32 * dt);
@@ -1603,7 +1605,7 @@ function vehicleWorldCollide(v, dt) {
     }
   }
   if (!canGo(v.pos.x, v.pos.z) || groundY(v.pos.x, v.pos.z) - v.pos.y > 2.6) { v.pos.x -= v.vel.x * dt * 1.5; v.pos.z -= v.vel.z * dt * 1.5; impact = Math.max(impact, v.vel.length()); v.vel.multiplyScalar(-0.3); }
-  if (impact > 6) { damageVehicle(v, (impact - 5) * 1.6, false); if (isNearPlayer(v)) sfx.crash(Math.min(1, impact / 25)); if (v === P.car) shake = Math.min(1, impact / 20); }
+  if (impact > 6) { damageVehicle(v, (impact - 5) * 1.6, false); if (isNearPlayer(v)) sfx.crash(Math.min(1, impact / 25)); if (v === P.car) { shake = Math.min(1, impact / 20); v.driftHit = 1; } }
 }
 function isNearPlayer(v) { return v === P.car || dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) < 2500; }
 const _va = new T.Vector3(), _vb = new T.Vector3();
@@ -2854,7 +2856,7 @@ function updateCamera(dt) {
     const sp = Math.abs(fwdSpeed(car));
     dist = (7.5 + sp * 0.07 + Math.max(0, car.cfg.L - 4.8) * 0.95) * distMul;
     if (performance.now() - lastMouse > 1400 || isTouch) {
-      const back = fwdSpeed(car) < -2 ? car.heading + Math.PI : car.heading;
+      const back = fwdSpeed(car) < -2 ? car.heading + Math.PI : car.dr ? car.heading - car.slip * 0.55 : car.heading;
       camYaw += angDiff(camYaw, back) * Math.min(1, dt * 2.5);
       camPitch += (0.2 - camPitch) * Math.min(1, dt * 2);
     }
@@ -3189,7 +3191,7 @@ function updatePlayerCar(dt) {
   driveVehicle(v, { throttle: freeze ? 0 : fw, steer: st, handbrake: freeze || !!keys.Space || vpad.hb }, dt);
   if (freeze) v.vel.multiplyScalar(0.5);
   P.pos.copy(v.pos);
-  if (!v.cfg.boat && v.drift > 4.5 && Math.abs(fwdSpeed(v)) > 6 && Math.random() < 0.6) { const bx = v.pos.x - Math.sin(v.heading) * 1.8, bz = v.pos.z - Math.cos(v.heading) * 1.8; emit('tire', bx + rand(-0.8, 0.8), 0.3, bz, rand(-0.5, 0.5), rand(0.3, 1), rand(-0.5, 0.5), 1.2, 1.4); }
+  if (!v.cfg.boat && !v.dr && v.drift > 4.5 && Math.abs(fwdSpeed(v)) > 6 && Math.random() < 0.6) { const bx = v.pos.x - Math.sin(v.heading) * 1.8, bz = v.pos.z - Math.cos(v.heading) * 1.8; emit('tire', bx + rand(-0.8, 0.8), 0.3, bz, rand(-0.5, 0.5), rand(0.3, 1), rand(-0.5, 0.5), 1.2, 1.4); }
 }
 function updateVehicles(dt) {
   for (let i = vehicles.length - 1; i >= 0; i--) {
@@ -3269,7 +3271,7 @@ function maintainPopulation() {
 function update(dt) {
   elapsed += dt; edgeLook(dt);
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt); if (drift) drift.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -6755,6 +6757,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyL" && !e.repeat && !cheatOpen && !talkOpen && !shopOpen && !setOpen && !chatOpen && !mpOpen && !phoneOpen && !modeOpen) togglePhoto();
 }, true);
 $("photoBtn").addEventListener("click", togglePhoto);
+if (window.DSAT_DRIFT) try { drift = window.DSAT_DRIFT.install({ T, scene, A, angDiff, emit, addMoney, nosCap, P: () => P }); } catch (e) { console.warn('drift off', e); }
 if (window.DSAT_BOL) try {
   bol = window.DSAT_BOL.install({ T, camera, peds, vehicles, keys, P: () => P, wanted: () => wanted, night: () => night, rain: () => WX.rain, voiceOn: () => talkVoiceOn && A.on, jail: () => jail, busy: () => !started || paused || !!CUT || talkOpen || shopOpen || switching || playerDownT > 0 || cheatOpen || subT > 0 || !!flying });
   for (const [key, word] of [['joke', 'joke'], ['paise', 'paise'], ['police', 'police'], ['gari', 'gari'], ['khana', 'khana'], ['salam', 'salam']]) { const it = TALK.find((q) => q.k.includes(word)); if (it) it.r.push(...bol.TALK_MORE[key]); }
@@ -6765,6 +6768,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();

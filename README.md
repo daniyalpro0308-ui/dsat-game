@@ -22,3 +22,6 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 - Get arrested and you wake up in a cell: `E` pays the bail, hold `H` to pick the lock while the guard is away, or wait 45 seconds. Cheat: `F`, then `JAIL`
 - The prison (door inside A block) and the police station can be entered
 - People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
+
+## Drifting
+In a car, tap `Space` while steering with `A` or `D`, then hold `W` and the direction to keep sliding. Steer the other way to swing over, let go to straighten. Clean drifts pay money and refill the nitro, a crash loses the points (`drift.js`).
