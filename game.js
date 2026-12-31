@@ -415,7 +415,7 @@ function addReflection(mat, kind) { // kind 0 = road (roughness-mapped puddles),
     sh.fragmentShader = f;
   };
 }
-const reflCam = new T.PerspectiveCamera(), _rp = new T.Vector3(), _rd = new T.Vector3(), _ru = new T.Vector3();
+const reflCam = new T.PerspectiveCamera(), _rp = new T.Vector3(), _rd = new T.Vector3(), _ru = new T.Vector3(), _rpl = new T.Plane(), _rc = new T.Vector4();
 const _bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function renderReflection() {
   camera.getWorldPosition(_rp); camera.getWorldDirection(_rd); _ru.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -423,6 +423,10 @@ function renderReflection() {
   reflCam.position.set(_rp.x, -_rp.y, _rp.z); reflCam.up.set(_ru.x, -_ru.y, _ru.z);
   reflCam.lookAt(_rp.x + _rd.x, -(_rp.y + _rd.y), _rp.z + _rd.z); reflCam.updateMatrixWorld();
   REFL.texM.value.copy(_bias).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
+  if (_rp.y > 0.05) { // move the near plane onto the surface, so nothing below it shows up in the mirror
+    _rpl.set(_ru.set(0, 1, 0), 0).applyMatrix4(reflCam.matrixWorldInverse); const p = reflCam.projectionMatrix.elements, c = _rc.set(_rpl.normal.x, _rpl.normal.y, _rpl.normal.z, _rpl.constant);
+    c.multiplyScalar(2 / (c.x * (Math.sign(c.x) + p[8]) / p[0] + c.y * (Math.sign(c.y) + p[9]) / p[5] - c.z + c.w * (1 + p[10]) / p[14])); p[2] = c.x; p[6] = c.y; p[10] = c.z + 1; p[14] = c.w;
+  }
   const av = asphalt.visible, wv = water.visible; asphalt.visible = false; water.visible = false;
   renderer.setRenderTarget(reflRT); renderer.render(scene, reflCam);
   asphalt.visible = av; water.visible = wv;
