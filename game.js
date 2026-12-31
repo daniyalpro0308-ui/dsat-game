@@ -1963,7 +1963,16 @@ function updateAudio(dt, time) {
 const keys = Object.create(null);
 let pointerLocked = false, fireHeld = false, aimHeld = false, runLock = false;
 let camYaw = Math.PI, camPitch = 0.28, camDistMode = 0, lastMouse = 0;
-const isTouch = matchMedia('(pointer: coarse)').matches;
+let isTouch = matchMedia('(pointer: coarse)').matches;
+// a touch-screen laptop reports itself as a touch device: the first real mouse movement switches to mouse controls
+addEventListener('pointermove', (e) => { if (!isTouch || e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return; isTouch = false; document.body.classList.remove('is-touch'); $('touch').hidden = true; }, true);
+// when the browser refuses to lock the mouse, moving it still turns the camera; holding it at the screen edge keeps turning
+let lockFailed = false, edgeX = 0;
+const softLook = () => started && !pointerLocked && !isTouch && !freeCursor && !uiOpen();
+function lockRefused() { lockFailed = true; if (document.pointerLockElement || !started || uiOpen() || isTouch) return; $('mouseHint').textContent = 'Move the mouse to look around · click the game for full mouse control'; $('mouseHint').hidden = false; clearTimeout(lockRefused.t); lockRefused.t = setTimeout(() => { if (!freeCursor) $('mouseHint').hidden = true; }, 4000); }
+document.addEventListener('pointerlockerror', lockRefused);
+document.addEventListener('mouseleave', () => { edgeX = 0; });
+function edgeLook(dt) { if (edgeX && !wwOpen && softLook()) { camYaw -= edgeX * 2.2 * dt * SET.sens; lastMouse = performance.now(); } }
 addEventListener('keydown', (e) => {
   if (!started) return;
   if (cheatOpen) { if (e.code === 'Escape') closeCheats(); return; }
@@ -1980,6 +1989,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyX' && !buildMode && !e.repeat) { holster(); return; }
   if (e.code === 'KeyG' && !P.car && !e.repeat) { if (P.ride) endRide(); else if (!curHouse) { const v = nearestRideable(4.2); if (v) startRide(v); else toast('No car with a driver nearby'); } return; }
   if (chatOpen) return;
+  if (e.code === 'Escape' && !e.repeat && softLook()) { setPaused(true); return; }
   if (e.code === 'KeyJ' && !paused && !e.repeat) { e.preventDefault(); openMp(); return; }
   if (e.code === 'Enter' && !paused && !e.repeat) { e.preventDefault(); openChat(); return; }
   if (e.code === 'CapsLock' && !e.repeat) { runLock = !runLock; toast(runLock ? 'Auto-run ON (CapsLock)' : 'Auto-run OFF'); }
@@ -2010,14 +2020,15 @@ addEventListener('wheel', (e) => { if (!started || paused || cheatOpen) return; 
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fireHeld = false; });
 canvas.addEventListener('mousedown', (e) => {
   if (!started || paused || cheatOpen) return;
-  if (!pointerLocked && !isTouch) { freeCursor = false; $('mouseHint').hidden = true; relockMouse(); return; }
+  if (!pointerLocked && !isTouch) { freeCursor = false; $('mouseHint').hidden = true; relockMouse(); if (!lockFailed) return; }
   if (e.button === 0 && buildMode) { placeItem(); return; }
   if (e.button === 0) { fireHeld = true; firePressed = true; } if (e.button === 2) aimHeld = true;
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) fireHeld = false; if (e.button === 2) aimHeld = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => {
-  if (!pointerLocked || paused) return;
+  if (paused) return;
+  if (!pointerLocked) { if (!softLook()) { edgeX = 0; return; } const q = e.clientX / innerWidth; edgeX = q < 0.06 ? q / 0.06 - 1 : q > 0.94 ? (q - 0.94) / 0.06 : 0; } else edgeX = 0;
   if (wwOpen) { wwVec.x += e.movementX; wwVec.y += e.movementY; updateWheelSel(); return; }
   camYaw -= e.movementX * 0.0024 * SET.sens; camPitch = clamp(camPitch + e.movementY * 0.0022 * SET.sens, -0.35, 1.2); lastMouse = performance.now();
 });
@@ -2026,13 +2037,13 @@ let freeCursor = false, lockAskT = 0;
 function relockMouse() {
   if (isTouch || !started || uiOpen() || freeCursor || document.pointerLockElement === canvas) return;
   const now = performance.now(); if (now - lockAskT < 300) return; lockAskT = now;
-  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { if (!document.pointerLockElement && started && !uiOpen()) { $('mouseHint').textContent = 'Click the game (or press any key) to control the camera again'; $('mouseHint').hidden = false; } }); } catch (e) { /* needs a click/key first */ }
+  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockRefused); } catch (e) { /* needs a click/key first */ }
 }
 let uiClosedT = 0;
 function uiClosed() { uiClosedT = performance.now(); relockMouse(); }
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
-  if (pointerLocked) { freeCursor = false; $('mouseHint').hidden = true; return; }
+  if (pointerLocked) { lockFailed = false; edgeX = 0; freeCursor = false; $('mouseHint').hidden = true; return; }
   if (!started || isTouch || uiOpen() || freeCursor) return;
   if (performance.now() - uiClosedT < 2000) { $('mouseHint').textContent = 'Click the game (or press any key) to control the camera again'; $('mouseHint').hidden = false; relockMouse(); return; }
   setPaused(true);
@@ -3228,7 +3239,7 @@ function maintainPopulation() {
   for (const p of peds.slice()) if (!p.warden && !p.gang && !p.local && dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 300 * 300) removePed(p);
 }
 function update(dt) {
-  elapsed += dt;
+  elapsed += dt; edgeLook(dt);
   promptText = '';
   const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
@@ -6634,15 +6645,15 @@ $('playButton').addEventListener('click', () => {
   lowGfx = $('lowGfx').checked; applyQuality(); if (lowGfx) { TRAFFIC_N = 14; PED_N = 18; }
   initAudio(); P = players[chosen]; camYaw = P.face; started = true; updateHudStatic();
   $('startScreen').hidden = true; $('hud').hidden = false; if (isTouch) $('touch').hidden = false;
-  if (!isTouch) canvas.requestPointerLock?.();
+  relockMouse();
   for (let i = 0; i < 30; i++) maintainPopulation();
   banner('LOS AZULES', 'Playing as ' + P.def.name, P.def.color, 3);
-  setTimeout(() => toast('Click the screen to look around · Tab / 1-2-3 to switch characters', 5), 3200);
+  setTimeout(() => toast('Move the mouse to look around · Tab / 1-2-3 to switch characters', 5), 3200);
 });
 function setPaused(p) {
   paused = p; $('pauseMenu').hidden = !p;
   if (A.ctx) { if (p) A.ctx.suspend(); else A.ctx.resume(); }
-  if (!p && !isTouch) canvas.requestPointerLock?.();
+  if (!p) relockMouse();
   last = performance.now();
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
@@ -6698,6 +6709,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();
