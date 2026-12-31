@@ -1819,10 +1819,11 @@ function particlePool(max, map, blending) {
   };
 }
 const smokePool = particlePool(500, smokeTex, T.NormalBlending), glowPool = particlePool(500, smokeTex, T.AdditiveBlending), firePool = particlePool(700, fireTex, T.AdditiveBlending);
-const P_KIND = { smoke: 0, tire: 1, fire: 2, spark: 3 };
+const P_KIND = { smoke: 0, tire: 1, fire: 2, spark: 3, drift: 5 };
 function emit(kind, x, y, z, vx, vy, vz, life, size) {
   const k = P_KIND[kind] ?? 0;
   if (k === 0) smokePool.emit(k, x, y, z, vx, vy, vz, life, size, 1, 1, 1);
+  else if (k === 5) smokePool.emit(0, x, y, z, vx, vy, vz, life, size, 1.15, 1.15, 1.18);  // white smoke of sliding tyres
   else if (k === 1) glowPool.emit(k, x, y, z, vx, vy, vz, life, size, 0.87, 0.87, 0.87);
   else if (k === 2) firePool.emit(k, x, y, z, vx, vy, vz, life, size, 1.6, 1.4, 1.2);   // HDR: fire feeds the bloom
   else firePool.emit(k, x, y, z, vx, vy, vz, life, size * 0.35, 3, 2.2, 1.2);        // sparks: small, very bright

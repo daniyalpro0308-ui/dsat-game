@@ -10,7 +10,7 @@ window.DSAT_DRIFT = { install(ctx) {
     const sp = Math.hypot(v.vel.x, v.vel.z); if (!v.dr) { const fs = v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading); if (!inp.handbrake || Math.abs(inp.steer) < 0.25 || fs < 8.5 || !can(v)) return false; v.dr = true; v.drT = 0; }
     if (dt <= 0) return true; let dir = Math.atan2(v.vel.x, v.vel.z), b = angDiff(dir, v.heading); if (sp < 5 || Math.abs(b) > 1.45 || inp.throttle < 0 && sp < 9) { end(v); return false; }
     const want = clamp(inp.steer * (inp.handbrake ? 0.98 : 0.74), -1, 1) * (inp.throttle > 0 || inp.handbrake ? 1 : 0.35); b += clamp(want - b, -1, 1) * Math.min(1, dt * (Math.sign(want) !== Math.sign(b) ? 3.4 : 2.7));
-    dir += b * Math.min(1.75, 27 / sp) * dt; let s = sp; const top = k.max * 0.72; if (inp.throttle > 0) s += k.acc * 0.55 * dt * clamp(1 - s / top, -0.5, 1); else if (inp.throttle < 0) s -= 13 * dt; else s *= Math.exp(-0.45 * dt); if (inp.handbrake) s *= Math.exp(-0.42 * dt); s = Math.max(0, s);
+    dir += b * Math.min(1.75, 27 / sp) * dt; let s = sp; const top = k.max * 0.5; if (inp.throttle > 0) s += k.acc * 0.55 * dt * clamp((1 - s / top) * 1.6, -1, 1); else if (inp.throttle < 0) s -= 13 * dt; else s *= Math.exp(-0.45 * dt); if (inp.handbrake) s *= Math.exp(-0.42 * dt); s = Math.max(0, s);
     v.vel.set(Math.sin(dir) * s, 0, Math.cos(dir) * s); v.heading = dir + b; v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.steer += (clamp(inp.steer * 0.18 - b * 0.7, -0.6, 0.6) - v.steer) * Math.min(1, dt * 9); v.drift = Math.abs(Math.sin(b)) * s; v.slip = b;
     v.drT = Math.abs(b) < 0.13 ? v.drT + dt : 0; if (v.drT > 0.32) end(v); return true;
   }
@@ -33,7 +33,7 @@ window.DSAT_DRIFT = { install(ctx) {
     const on = !!v && v.alive && !v.air && v.dr && Math.abs(v.slip) > 0.2, sp = v ? Math.hypot(v.vel.x, v.vel.z) : 0; sound(on ? clamp(v.drift / 12, 0.15, 1) : 0);
     if (v && v.driftHit) { v.driftHit = 0; if (v.dr) end(v); if (S.pts) finish(true); }
     if (on) {
-      const fx = Math.sin(v.heading), fz = Math.cos(v.heading); [-1, 1].forEach((s, w) => { const x = v.pos.x - fx * v.cfg.L * 0.3 - fz * s * v.cfg.W * 0.42, z = v.pos.z - fz * v.cfg.L * 0.3 + fx * s * v.cfg.W * 0.42, y = v.pos.y; const m = Math.hypot(v.vel.x, v.vel.z) || 1; mark(w, x, y + 0.055, z, v.vel.z / m, -v.vel.x / m); if (Math.random() < dt * 34) ctx.emit('tire', x, y + 0.25, z, -v.vel.x * 0.05 + (Math.random() - 0.5), 0.5 + Math.random() * 0.8, -v.vel.z * 0.05 + (Math.random() - 0.5), 1.5, 1.7); });
+      const fx = Math.sin(v.heading), fz = Math.cos(v.heading); [-1, 1].forEach((s, w) => { const x = v.pos.x - fx * v.cfg.L * 0.3 - fz * s * v.cfg.W * 0.42, z = v.pos.z - fz * v.cfg.L * 0.3 + fx * s * v.cfg.W * 0.42, y = v.pos.y; const m = Math.hypot(v.vel.x, v.vel.z) || 1; mark(w, x, y + 0.055, z, v.vel.z / m, -v.vel.x / m); if (Math.random() < dt * 34) ctx.emit('drift', x, y + 0.25, z, -v.vel.x * 0.05 + (Math.random() - 0.5), 0.5 + Math.random() * 0.8, -v.vel.z * 0.05 + (Math.random() - 0.5), 1.6, 1.5); });
       S.idle = 0; S.time += dt; S.pts += Math.abs(v.slip) * sp * dt * 26 * Math.min(4, 1 + S.time * 0.35); num.style.color = '#fff'; num.textContent = Math.round(S.pts).toLocaleString('en-US'); sub.textContent = 'DRIFT ' + Math.round(Math.abs(v.slip) * 57.3) + '°  x' + Math.min(4, 1 + S.time * 0.35).toFixed(1);
     } else { lastW[0] = lastW[1] = null; if (S.pts && (S.idle += dt) > 1) finish(false); }
     if (S.show > 0) S.show -= dt; el.style.opacity = S.pts > 60 || S.show > 0 ? 1 : 0;
