@@ -25,3 +25,6 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 
 ## Drifting
 In a car, tap `Space` while steering with `A` or `D`, then hold `W` and the direction to keep sliding. Steer the other way to swing over, let go to straighten. Clean drifts pay money and refill the nitro, a crash loses the points (`drift.js`).
+
+## Rain
+Cars throw up water in the rain, much more in a real puddle and at speed. People who get soaked stop and shout, and traffic can soak you too (`splash.js`). Try it: `F`, then `RAINY`.
