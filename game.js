@@ -3314,9 +3314,9 @@ function loop(now) {
   }
   mpUpdate(dt);
   sky.position.copy(camera.position);
+  autoTune(now); // before drawing: changing the size clears the screen, which used to flash black
   if (frames % 2 === 0) renderer.shadowMap.needsUpdate = true;
   if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } frames++;
-  autoTune(now);
 }
 
 /* ================= talk to people (Urdu voice chat) ================= */
