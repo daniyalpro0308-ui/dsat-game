@@ -328,11 +328,12 @@ body.pad-on .speedo .boost{align-items:center}
 #vitals .v-f span{color:#b79bff}#vitals .v-f u{background:#9b7ff0}
 #topHp{display:none!important}
 .mission-card:not(.mode-card){top:112px}
+@media (max-height:760px) and (min-width:900px){body:not(.is-touch) .mission-card:not(.mode-card){left:284px;top:16px;width:300px;padding:10px 14px}.mission-card:not(.mode-card) h2{font-size:19px}}
 .money{color:#fff}
 .bars .bar.health{display:none}
 body.is-touch #vitals{left:180px;top:10px;transform:scale(.75);transform-origin:left top}
 #weaponWheel{width:660px;height:500px;margin:-250px 0 0 -330px;z-index:9;max-width:none}
-#weaponWheel::before{content:"";position:fixed;inset:0;background:rgba(8,10,16,.38);backdrop-filter:blur(7px)}
+#weaponWheel::before{content:"";position:absolute;inset:-150vh -150vw;background:rgba(8,10,16,.38);backdrop-filter:blur(7px)}
 .ww-ring{border-radius:0;background:none}
 .ww-item{width:112px;height:78px;margin:-39px 0 0 -56px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:16px;background:rgba(150,158,170,.24);border:1.5px solid rgba(255,255,255,.34);color:#fff}
 .ww-item i{font-size:27px}
@@ -342,7 +343,8 @@ body.is-touch #vitals{left:180px;top:10px;transform:scale(.75);transform-origin:
 .ww-center b{font-size:28px}.ww-center small{font-size:13px;color:#e4e7ee}
 .ww-tabs{position:absolute;left:50%;top:-52px;transform:translateX(-50%);display:flex;align-items:center;background:rgba(12,14,20,.6);border-radius:20px;font:600 14px Oswald;letter-spacing:.06em;white-space:nowrap}
 .ww-tabs b{background:#fff;color:#111;border-radius:20px;padding:5px 18px}.ww-tabs span{padding:5px 16px}
-.ww-items{position:fixed;left:28px;bottom:270px;display:flex;gap:10px}
-.ww-items div{position:relative;width:78px;height:82px;border-radius:12px;background:rgba(12,14,20,.62);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;font:700 15px Oswald}
-.ww-items i{font-style:normal;font-size:30px}
-@media (max-width:760px){#weaponWheel{transform:scale(.6)}}
+.ww-items{position:absolute;left:50%;top:308px;transform:translateX(-50%);display:flex;gap:10px}
+.ww-items div{position:relative;width:62px;height:66px;border-radius:12px;background:rgba(12,14,20,.62);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;font:700 15px Oswald}
+.ww-items i{font-style:normal;font-size:22px}
+@media (max-height:640px){#weaponWheel{transform:translateY(18px) scale(.72)}}
+@media (max-width:760px){#weaponWheel{transform:scale(.56)}}
