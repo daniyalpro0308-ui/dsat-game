@@ -664,7 +664,9 @@ groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.y = -0.06; groundMesh.
 const asphalt = new T.Mesh(new T.PlaneGeometry(N * CELL + ROAD, N * CELL + ROAD), new T.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 }));
 asphalt.rotation.x = -Math.PI / 2; asphalt.position.y = 0.0; asphalt.receiveShadow = true; scene.add(asphalt);
 addReflection(asphalt.material, 0); // roughness-mapped puddles + planar reflection
-const sand = new T.Mesh(new T.PlaneGeometry(N * CELL + 300, 80), new T.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
+const sandGeo = new T.PlaneGeometry(N * CELL + 300, 80, 1, 80);
+{ const p = sandGeo.attributes.position, zc = HALF + ROAD / 2 + 40; for (let i = 0; i < p.count; i++) { const d = zc - p.getY(i) - SHORE; if (d > -1) p.setZ(i, d < 0 ? -0.17 * (d + 1) : -0.17 - 0.13 * d); } sandGeo.computeVertexNormals(); } // slopes down under the water
+const sand = new T.Mesh(sandGeo, new T.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
 sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.01, HALF + ROAD / 2 + 40); sand.receiveShadow = true; scene.add(sand);
 const waterGeo = new T.PlaneGeometry(2600, 900, 320, 110); // dense grid: the waves come from a DISPLACEMENT MAP on the GPU
 waterGeo.rotateX(-Math.PI / 2);
@@ -680,6 +682,12 @@ const waterMat = new T.MeshStandardMaterial({ color: 0x1d6a86, roughness: 0.08, 
 addReflection(waterMat, 1);
 const water = new T.Mesh(waterGeo, waterMat); water.position.set(0, -0.15, SHORE + 450 - 4); water.receiveShadow = true; scene.add(water);
 const waterBase = Float32Array.from(waterGeo.attributes.position.array);
+function waveY(x, z) { // height of the drawn sea surface, same maths as the displacement map
+  const y = seaY(x, z); if (y < -0.5) return y; const n = waveH.n, fr = (q) => q - Math.floor(q);
+  const u = fr(((x - water.position.x) / 2600 + 0.5) * waveDisp.repeat.x + waveDisp.offset.x) * n - 0.5, w = fr(1 - fr((0.5 - (z - water.position.z) / 900) * waveDisp.repeat.y + waveDisp.offset.y)) * n - 0.5;
+  const i = Math.floor(u), j = Math.floor(w), at = (a, b) => waveH.a[((b + n) % n) * n + ((a + n) % n)];
+  return y - 0.55 + 1.1 * lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), w - j);
+}
 
 // sidewalks (one shared geometry)
 const walkGeo = new T.BoxGeometry(BLOCK, 0.3, BLOCK);
@@ -3128,7 +3136,7 @@ function updatePlayerFoot(dt) {
   animateHuman(h, P.phase, len > 0 ? (sprint ? 1 : 0.6) : 0, aiming);
   if (!P.onGround && h.userData.parts) { const pr = h.userData.parts; pr.legL.rotation.x = -0.5; pr.legR.rotation.x = 0.3; }
   h.rotation.order = 'YXZ'; h.position.set(P.pos.x, P.y, P.pos.z); h.rotation.y = P.face;
-  if (P.swim) { const lay = (P.lay = lerp(P.lay || 0, len > 0 ? 1.32 : 0, Math.min(1, dt * 5))); h.rotation.x = lay; h.position.y = P.y + (lay / 1.32) * 0.78 + Math.sin(elapsed * 2) * 0.05; if (!promptText) showPrompt('Swimming · Shift = faster · E near a boat to get in'); } else P.lay = 0;
+  if (P.swim) { const lay = (P.lay = lerp(P.lay || 0, len > 0 ? 1.32 : 0, Math.min(1, dt * 5))); h.rotation.x = lay; h.position.y = waveY(P.pos.x, P.pos.z) + lerp(-1.42, -0.2, lay / 1.32) + Math.sin(elapsed * 2) * 0.04; if (!promptText) showPrompt('Swimming · Shift = faster · E near a boat to get in'); } else P.lay = 0;
   const v = nearestVehicle(3.6);
   if (v && v.locked && v.role === 'parked') showPrompt(P.pick ? 'Opening the door… ' + Math.round(100 * P.pick.t / 2.2) + '%' : 'E: SLIM JIM (quiet) · R: SMASH WINDOW (fast, loud)');
   else if (v) showPrompt('Press E to ' + (v.role === 'traffic' || (v.role === 'police' && v.driverMesh.visible) || v.role === 'target' || v.role === 'racer' ? 'jack the ' : 'drive the ') + v.cfg.name);
