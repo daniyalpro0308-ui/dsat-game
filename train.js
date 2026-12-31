@@ -95,7 +95,7 @@ window.DSAT_TRAIN = { install(ctx, kit) {
   }
   function go(from, to) {
     S.ticket = null; S.from = stations[from]; S.to = stations[to]; S.t = 0; S.faded = false; S.trips++; riding = true; spaceWas = true; scroll = 0; strip(from); strip(to); ROOM.name = 'TRAIN · ' + S.to.name;
-    ctx.enter(ROOM); ride.visible = true; ctx.lamp([OX, FY + 2.2, OZ], 0.9); ctx.sit(cab, mine); ctx.place(cab); show(0); ctx.horn(); ctx.banner('DSAT RAIL', S.to.name + ' ja rahe hain', '#ffcf5a', 2.6);
+    ctx.enter(ROOM); ride.visible = true; ctx.lamp([OX, FY + 2.2, OZ], 0.9); ctx.sit(cab, mine); ctx.place(cab); show(0); ctx.horn(); ctx.banner('DSAT RAIL', S.to.name + ' ja rahe hain', '#ffcf5a', 1.6);
   }
   function show(t) {
     const inTunnel = t > 3.6 && t < 6.4, id = (t < 5 ? S.from : S.to).id; tunnel.visible = inTunnel; tunnel.position.z = -(scroll % 8);

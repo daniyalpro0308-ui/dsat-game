@@ -128,7 +128,7 @@ window.DSAT_CARS = (() => {
     if (S.classic) { box('paint', 0, belt + 0.07, zf + 0.6, 0.6, 0.07, 0.75); box('line', 0, belt + 0.075, zf + 0.98, 0.48, 0.045, 0.03); }
     if (kind === 'sport') { box('dark', 0, belt + 0.2, -L2 + 0.24, k.W * 0.84, 0.035, 0.3, 0, -0.1); for (const s of [-0.55, 0.55]) box('dark', s, belt + 0.1, -L2 + 0.26, 0.05, 0.2, 0.14); }
     if (kind === 'suv') for (const s of [-1, 1]) { const p = [0, 1, 2, 3, 4, 5].map((i) => { const z = top0 + 0.05 + (top1 - top0 - 0.1) * i / 5, q = sect(z)[4]; return [s * q[0], q[1] + (i === 0 || i === 5 ? 0.02 : 0.075), z]; }); out.dark.push(pipe(T, p, 0.02, 24, 6)); }
-    if (kind === 'police') for (const s of [-1, 1]) sidePatch('white', s, cz + S.doors[2] + 0.08, cz + S.doors[0], SILL + 0.14, belt - 0.07, 0.003, 14, 6);
+    if (kind === 'police') for (const s of [-1, 1]) sidePatch('white', s, cz + S.doors[2] + 0.08, cz + S.doors[0], SILL + 0.14, belt - 0.1, 0.007, 20, 14);
     if (kind === 'taxi') for (const s of [-1, 1]) sidePatch('dark', s, -wz + 0.55, wz - 0.55, belt - 0.34, belt - 0.27, 0.004, 14, 1);
     if (!S.tall && !S.classic) { const f = new T.BoxGeometry(0.03, 0.05, 0.13); f.translate(0, rf(top0) + 0.055, top0 + 0.1); out.paint.push(f); } // roof antenna
     const det = {}; for (const m in out) if (out[m].length) det[m] = join(T, out[m]);

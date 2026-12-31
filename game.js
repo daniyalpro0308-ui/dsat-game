@@ -597,6 +597,7 @@ function inBlock(x, z) {
 }
 var splash = null; // water thrown up in the rain (splash.js)
 var taxi = null; // phone taxi (taxi.js)
+var lands = null; // Sandstone, Frostvale and Neon Bay (lands.js)
 var rail = null; // railway stations and the train between the countries (train.js)
 var drift = null; // sliding, tyre marks, drift points (drift.js)
 var jail = null, bol = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
@@ -3285,7 +3286,7 @@ function maintainPopulation() {
 function update(dt) {
   elapsed += dt; edgeLook(dt);
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (verd) verd.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt); if (taxi) taxi.update(dt); if (rail) rail.update(dt); if (drift) drift.update(dt); if (splash) splash.update(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (verd) verd.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt); if (taxi) taxi.update(dt); if (rail) rail.update(dt); if (lands) lands.update(dt); if (drift) drift.update(dt); if (splash) splash.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -5661,7 +5662,8 @@ function townTree(kind, x, z) {
 function placeShop(id, name, x, z, color, hex) { const m = makeMarker(hex); m.position.set(x, groundY(x, z), z); m.visible = true; shopSign(name, color, x + 5.5, z, 1); const s = { id, name, x, z, m, color }; SHOPS.push(s); return s; }
 function buildTown(def) {
   const zc = def.zc, R = { id: def.id, name: def.name, x0: -1100, x1: 320, z0: zc - 450, z1: zc + 450 };
-  const rects = []; const T0 = { def, R, rects, locals: [], cops: [], clinic: null };
+  const rects = []; const T0 = { def, R, rects, locals: [], cops: [], clinic: null, old: [], oldC: [], oldB: [] };
+  const old = (o) => { T0.old.push(o); scene.add(o); return o; }; // lands.js replaces these plain shapes with the real town
   // land
   const groundTex = tex(solidTex(def.ground, 3000, def.id === 'neon' ? 0.15 : 0.25), 60, 40);
   const land = new T.Mesh(new T.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), new T.MeshStandardMaterial({ map: groundTex, roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set((R.x0 + R.x1) / 2, 0, zc); land.receiveShadow = true; scene.add(land);
@@ -5671,24 +5673,24 @@ function buildTown(def) {
   rects.push({ x: RWX - 24, z: zc - 230, w: 48, d: 460, c: '#34373c' }, { x: apB.tx - 11, z: apB.tz - 45, w: 22, d: 90, c: '#7b8fa3' });
   // street grid 4 x 3
   const bx0 = -380, bz0 = zc - 190, B = 56, Rd = 12, nx = 4, nz = 3, W = nx * (B + Rd) + Rd, Dd = nz * (B + Rd) + Rd;
-  flatBox(W, Dd, new T.MeshStandardMaterial({ color: def.road, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), bx0 + W / 2, 0.03, bz0 + Dd / 2); rects.push({ x: bx0, z: bz0, w: W, d: Dd, c: '#9aa1a9' });
+  T0.old.push(flatBox(W, Dd, new T.MeshStandardMaterial({ color: def.road, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }), bx0 + W / 2, 0.03, bz0 + Dd / 2)); rects.push({ x: bx0, z: bz0, w: W, d: Dd, c: '#9aa1a9' });
   const blockAt = (i, j) => ({ x0: bx0 + Rd + i * (B + Rd), z0: bz0 + Rd + j * (B + Rd) });
   let k = 0;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const { x0, z0 } = blockAt(i, j);
-    flatBox(B, B, new T.MeshStandardMaterial({ color: def.id === 'frost' ? 0xdfe6ec : def.id === 'neon' ? 0x2c313b : 0xcbb48a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3 }), x0 + B / 2, 0.05, z0 + B / 2);
+    T0.old.push(flatBox(B, B, new T.MeshStandardMaterial({ color: def.id === 'frost' ? 0xdfe6ec : def.id === 'neon' ? 0x2c313b : 0xcbb48a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3 }), x0 + B / 2, 0.05, z0 + B / 2));
     rects.push({ x: x0, z: z0, w: B, d: B, c: '#4a525c' });
     if (i === 1 && j === 1) { // market
       for (let s = 0; s < 6; s++) { const sx = x0 + 10 + (s % 3) * 16, sz = z0 + 14 + ((s / 3) | 0) * 26;
-        const stall = new T.Mesh(new T.BoxGeometry(6, 1, 3), M(0x8d6e63)); stall.position.set(sx, 0.6, sz); scene.add(stall); addCollider(sx, sz, 6, 3, 1.1);
-        const canopy = new T.Mesh(new T.BoxGeometry(7, 0.2, 4), M(def.walls[s % def.walls.length] | 0x202020)); canopy.position.set(sx, 3, sz); scene.add(canopy);
+        const stall = new T.Mesh(new T.BoxGeometry(6, 1, 3), M(0x8d6e63)); stall.position.set(sx, 0.6, sz); old(stall); addCollider(sx, sz, 6, 3, 1.1);
+        const canopy = new T.Mesh(new T.BoxGeometry(7, 0.2, 4), M(def.walls[s % def.walls.length] | 0x202020)); canopy.position.set(sx, 3, sz); old(canopy);
         T0.locals.push([sx, sz + 3.2, pick(['fruit seller', 'tea stall', 'spice trader', 'shopkeeper', 'bread seller', 'tailor'])]); }
       continue;
     }
     if (i === 3 && j === 0) { // hotel tower
-      const h = def.id === 'neon' ? 48 : 22; const hm = new T.Mesh(new T.BoxGeometry(40, h, 28), M(def.id === 'neon' ? 0x101826 : 0xf1ece4, { roughness: 0.5, metalness: def.id === 'neon' ? 0.6 : 0.1 })); hm.position.set(x0 + B / 2, h / 2 + 0.05, z0 + B / 2 + 6); hm.castShadow = hm.receiveShadow = true; scene.add(hm); blockers.push(hm);
+      const h = def.id === 'neon' ? 48 : 22; const hm = new T.Mesh(new T.BoxGeometry(40, h, 28), M(def.id === 'neon' ? 0x101826 : 0xf1ece4, { roughness: 0.5, metalness: def.id === 'neon' ? 0.6 : 0.1 })); hm.position.set(x0 + B / 2, h / 2 + 0.05, z0 + B / 2 + 6); hm.castShadow = hm.receiveShadow = true; old(hm); blockers.push(hm); T0.oldB.push(hm);
       addCollider(x0 + B / 2, z0 + B / 2 + 6, 40, 28, h); rects.push({ x: x0 + B / 2 - 20, z: z0 + B / 2 - 8, w: 40, d: 28, c: '#d9c9a8' });
-      addSign('HOTEL ' + def.name, '#111418', '#ffd27a', x0 + B / 2, Math.min(h - 3, 14), z0 + B / 2 - 8.1, 18, 2.4, Math.PI, true);
+      T0.old.push(addSign('HOTEL ' + def.name, '#111418', '#ffd27a', x0 + B / 2, Math.min(h - 3, 14), z0 + B / 2 - 8.1, 18, 2.4, Math.PI, true));
       T0.hotelDoor = [x0 + B / 2, z0 + B / 2 - 10.5, Math.PI]; continue;
     }
     if (i === 0 && j === 2) { // clinic + police post side by side
@@ -5702,22 +5704,22 @@ function buildTown(def) {
       const cx = x0 + 14 + (q % 2) * 28, cz = z0 + 14 + ((q / 2) | 0) * 28;
       const h = def.roof === 'neon' ? 22 + ((k * 13 + q * 7) % 40) : 6 + ((k * 7 + q * 3) % 8);
       const col = def.walls[(k + q) % def.walls.length];
-      const m = new T.Mesh(new T.BoxGeometry(20, h, 20), M(col, { roughness: def.roof === 'neon' ? 0.35 : 0.85, metalness: def.roof === 'neon' ? 0.5 : 0 })); m.position.set(cx, h / 2 + 0.05, cz); m.castShadow = m.receiveShadow = true; scene.add(m); blockers.push(m);
-      if (def.roof === 'snow') { const r = new T.Mesh(new T.ConeGeometry(15, 4.5, 4), M(0xf6f9fb)); r.rotation.y = Math.PI / 4; r.position.set(cx, h + 2.25, cz); r.castShadow = true; scene.add(r); }
-      else if (def.roof === 'flat') { const r = new T.Mesh(new T.BoxGeometry(21, 0.6, 21), M(0xb08350)); r.position.set(cx, h + 0.3, cz); scene.add(r); }
-      else { for (const yy of [h * 0.33, h * 0.66, h - 0.6]) { const strip = new T.Mesh(new T.BoxGeometry(20.3, 0.35, 20.3), new T.MeshBasicMaterial({ color: (k + q) % 2 ? 0xff3ea5 : 0x3ef0ff })); strip.position.set(cx, yy, cz); scene.add(strip); } }
+      const m = new T.Mesh(new T.BoxGeometry(20, h, 20), M(col, { roughness: def.roof === 'neon' ? 0.35 : 0.85, metalness: def.roof === 'neon' ? 0.5 : 0 })); m.position.set(cx, h / 2 + 0.05, cz); m.castShadow = m.receiveShadow = true; old(m); blockers.push(m); T0.oldB.push(m);
+      if (def.roof === 'snow') { const r = new T.Mesh(new T.ConeGeometry(15, 4.5, 4), M(0xf6f9fb)); r.rotation.y = Math.PI / 4; r.position.set(cx, h + 2.25, cz); r.castShadow = true; old(r); }
+      else if (def.roof === 'flat') { const r = new T.Mesh(new T.BoxGeometry(21, 0.6, 21), M(0xb08350)); r.position.set(cx, h + 0.3, cz); old(r); }
+      else { for (const yy of [h * 0.33, h * 0.66, h - 0.6]) { const strip = new T.Mesh(new T.BoxGeometry(20.3, 0.35, 20.3), new T.MeshBasicMaterial({ color: (k + q) % 2 ? 0xff3ea5 : 0x3ef0ff })); strip.position.set(cx, yy, cz); old(strip); } }
       for (const [wx, wz, ry] of [[0, 10.05, 0], [0, -10.05, Math.PI], [10.05, 0, Math.PI / 2], [-10.05, 0, -Math.PI / 2]]) for (let w = -1; w <= 1; w++) {
         const lit = def.roof === 'neon'; const win = new T.Mesh(new T.PlaneGeometry(2, 2.2), lit ? new T.MeshBasicMaterial({ color: 0xffe2a8 }) : M(0x24384d, { metalness: 0.6, roughness: 0.2 }));
-        win.position.set(cx + wx + (wz ? w * 5 : 0), Math.min(h - 1.5, 3.2), cz + wz + (wx ? w * 5 : 0)); win.rotation.y = ry; scene.add(win);
+        win.position.set(cx + wx + (wz ? w * 5 : 0), Math.min(h - 1.5, 3.2), cz + wz + (wx ? w * 5 : 0)); win.rotation.y = ry; old(win);
       }
-      addCollider(cx, cz, 20, 20, h); rects.push({ x: cx - 10, z: cz - 10, w: 20, d: 20, c: '#' + col.toString(16).padStart(6, '0') });
+      addCollider(cx, cz, 20, 20, h); T0.oldC.push(colliders[colliders.length - 1]); rects.push({ x: cx - 10, z: cz - 10, w: 20, d: 20, c: '#' + col.toString(16).padStart(6, '0') });
     }
     k++;
   }
   // trees
-  for (let x = bx0; x < bx0 + W; x += 30) { townTree(def.tree, x, bz0 - 8); townTree(def.tree, x, bz0 + Dd + 8); }
-  for (let z = R.z0 + 60; z < R.z1 - 60; z += 40) townTree(def.tree, R.x1 - 40, z);
-  addSign('WELCOME TO ' + def.name, '#111418', '#ffd27a', bx0 - 10, 7, bz0 + Dd / 2, 20, 2.6, -Math.PI / 2, true);
+  if (!window.DSAT_LANDS) for (let x = bx0; x < bx0 + W; x += 30) { townTree(def.tree, x, bz0 - 8); townTree(def.tree, x, bz0 + Dd + 8); }
+  if (!window.DSAT_LANDS) for (let z = R.z0 + 60; z < R.z1 - 60; z += 40) townTree(def.tree, R.x1 - 40, z);
+  T0.old.push(addSign('WELCOME TO ' + def.name, '#111418', '#ffd27a', bx0 - 10, 7, bz0 + Dd / 2, 20, 2.6, -Math.PI / 2, true));
   // shops
   const g1 = blockAt(2, 2), g2 = blockAt(2, 0), g3 = blockAt(0, 0);
   placeShop('guns', 'ARMS · ' + def.name, g1.x0 - 3.6, g1.z0 + 30, '#ff4d4d', 0xff4d4d);
@@ -6491,7 +6493,7 @@ const ZONES = { built: false, lists: new Map(), interiors: [], cur: null, room: 
 function buildZones() {
   ZONES.built = true;
   if (gfx && !lowGfx) gfx.buildDetails(); // balconies, ledges, roofs, street props: added first so they get merged and zoned below
-  const skip = new Set([sky, camera]); if (town) skip.add(town.group); if (prison) { skip.add(prison.group); skip.add(prison.hq); } if (coral) skip.add(coral.group); if (verd) skip.add(verd.group); if (rail) skip.add(rail.group); skip.add(farSea);
+  const skip = new Set([sky, camera]); if (town) skip.add(town.group); if (prison) { skip.add(prison.group); skip.add(prison.hq); } if (coral) skip.add(coral.group); if (verd) skip.add(verd.group); if (rail) skip.add(rail.group); if (lands) for (const g of lands.groups) skip.add(g); skip.add(farSea);
   for (const k in PLANES) skip.add(PLANES[k].g);
   if (HELI.g) skip.add(HELI.g);
   if (typeof AIR !== 'undefined') { if (AIR.ai) skip.add(AIR.ai.g); if (AIR.ai2) skip.add(AIR.ai2.g); if (AIR.tug) skip.add(AIR.tug.g); }
@@ -6844,21 +6846,24 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyL" && !e.repeat && !cheatOpen && !talkOpen && !shopOpen && !setOpen && !chatOpen && !mpOpen && !phoneOpen && !modeOpen) togglePhoto();
 }, true);
 $("photoBtn").addEventListener("click", togglePhoto);
+const mapAt = (id, x, z, w, d, c) => { const r = REG.find((q) => q.id === id), q = id === 'city' ? mapC.getContext('2d') : id === 'ver' ? mapC2.getContext('2d') : r.map.c.getContext('2d'), m = id === 'city' ? MAP : r.map.m; q.fillStyle = c; q.fillRect(x - m.minX, z - m.minZ, w, d); };
+if (window.DSAT_LANDS && town) try {
+  lands = window.DSAT_LANDS.install({ T, scene, camera, colliders, blockers, addCollider, vehicles, peds, removePed, removeVehicle, createVehicle, makeHuman, animateHuman, setWork, mapAt, towns: TOWNS, night: () => night, curHouse: () => curHouse, P: () => P }, town.kit);
+} catch (e) { console.warn('lands off', e); }
 if (window.DSAT_TRAIN && town) try {
-  const m2 = mapC2.getContext('2d'), m1 = mapC.getContext('2d');
   rail = window.DSAT_TRAIN.install({ T, scene, camera, keys, SHOPS, makeMarker, setMarker, pointBlocked, groundY, toast, banner, addCollider, P: () => P, curHouse: () => curHouse, wanted: () => wanted, down: () => playerDownT > 0,
     countries: Object.keys(AIRPORTS).map((id) => ({ id, name: regionName(id), z: AIRPORTS[id].desk.z })),
-    mapAt(id, x, z, w, d, c) { const r = REG.find((q) => q.id === id), q = id === 'city' ? m1 : id === 'ver' ? m2 : r.map.c.getContext('2d'), m = id === 'city' ? MAP : r.map.m; q.fillStyle = c; q.fillRect(x - m.minX, z - m.minZ, w, d); },
+    mapAt,
     enter(room) { curHouse = room; fireHeld = false; }, leave(room) { if (curHouse === room) curHouse = null; },
-    sit: (c, s) => { sitInPlane(c, s); camYaw = 0.75; camPitch = 0.12; }, place: placeSeated, fill: seatPassengers, clear: clearPassengers, stand() { P.seat = null; if (P.human.userData.model) P.human.userData.model.position.y = 0; }, face(a) { P.face = camYaw = a; camPitch = 0.14; },
+    sit: (c, s) => { sitInPlane(c, s); camPitch = 0.2; }, place: placeSeated, fill: seatPassengers, clear: clearPassengers, stand() { P.seat = null; if (P.human.userData.model) P.human.userData.model.position.y = 0; }, face(a) { P.face = camYaw = a; camPitch = 0.14; },
     lamp(p, k) { if (p) roomLight.position.set(p[0], p[1], p[2]); roomLight.intensity = k; }, prompt: (t) => showPromptOnce(t), horn: () => { tone(330, 0.5, 0.12, 'triangle'); tone(415, 0.6, 0.1, 'triangle'); }, clack: () => { noiseHit(0.05, 420, 0.12); setTimeout(() => noiseHit(0.05, 380, 0.09), 130); },
     man(rb, x, z, face, kind) { const fem = rb[0] === 'f', h = makeHuman({ rb, skin: 0xc08559, shirt: 0x8a4f6a, pants: 0x2f3f5a, hair: 0x15110e, shoes: 0x222222, hairStyle: fem ? 'long' : 'short', beard: false }), p = { isPed: true, local: true, h, bx: 0, bz: 0, t: 0, dir: 1, speed: 0, state: 'post', timer: 0, pos: new T.Vector3(x, 0, z), vel: new T.Vector3(), phase: 0, female: fem, name: 'Musafir' }; h.position.copy(p.pos); h.rotation.y = face; scene.add(h); h.traverse((o) => (o.userData.entity = p)); peds.push(p); setWork(p, kind); return p; },
     unman(p) { if (peds.includes(p)) removePed(p); } }, town.kit);
 } catch (e) { console.warn('train off', e); }
 if (window.DSAT_TAXI) try {
   const cityPlaces = () => [['✈ Airport', -455, AIRPORTS.city.desk.z], ['🚆 Railway station', -421, AIRPORTS.city.desk.z - 14], ['🏥 Hospital', blockMin(1) + 30, blockMin(1) - 4], ['👮 Police station', blockMin(6) + 30, blockMin(2) - 4], ['🏙 DSAT Tower', blockMin(4) + 30, blockMin(3) - 4], ['🌳 Central Park', blockMin(2) + 30, blockMin(3) - 4], ["🏡 Yarwish ka ghar", blockMin(0) + 30, blockMin(7) - 4], ['🔧 Jarvis ka garage', blockMin(7) + 30, blockMin(4) - 4], ['🎡 Vesper Pier', PIER.x, SHORE - 26], ['🌇 Sunset Road', 320, -145], ['🌸 Sakura Town', town ? town.spawn[0] : 528, town ? town.spawn[1] : 296], ['🎨 Coral Plaza', -430, 221], ['⛓ State Prison', prison ? prison.release[0] : 300, prison ? prison.release[1] : 5]];
-  const awayPlaces = (r) => { const zc = (r.z0 + r.z1) / 2, ap = AIRPORTS[r.id], l = [['✈ Airport', -455, ap ? ap.desk.z : zc], ['🚆 Railway station', -421, (ap ? ap.desk.z : zc) - 14]]; if (r.id === 'ver') l.push(['🧺 Bazaar', -272, -4598], ['⛪ Cathedral', -204, -4598], ['🏨 Resort', -136, -4666], ['🏥 Clinic', -340, -4598], ['🏖 Beach', 230, -4640], ['🌊 Lighthouse', 230, -4790]); else { const c = r.clinic && r.clinic(); l.push(['🏘 Sheher ka bazaar', -306, zc - 116], ['🛣 Sheher ka doosra kona', -170, zc - 48]); if (c) l.push(['🏥 Clinic', c.x, c.z]); } return l; };
-  taxi = window.DSAT_TAXI.install({ $, vehicles, peds, keys, angDiff, toast, banner, showPrompt, addMoney, pointBlocked, isSea, inBlock, groundY, createVehicle, removeVehicle, driveVehicle, startRide, endRide, nearestVehicle, closePhone, renderPhone, roadChaser: updateRoadChaser, worldCollide: vehicleWorldCollide, P: () => P, curHouse: () => curHouse, flying: () => flying, gps: () => gpsWaypoint,
+  const awayPlaces = (r) => { const zc = (r.z0 + r.z1) / 2, ap = AIRPORTS[r.id], l = [['✈ Airport', -455, ap ? ap.desk.z : zc], ['🚆 Railway station', -421, (ap ? ap.desk.z : zc) - 14]]; if (r.id === 'ver') l.push(['🧺 Bazaar', -272, -4598], ['⛪ Cathedral', -204, -4598], ['🏨 Resort', -136, -4666], ['🏥 Clinic', -340, -4598], ['🏖 Beach', 230, -4640], ['🌊 Lighthouse', 230, -4790]); else { const c = r.clinic && r.clinic(); l.push(['🏘 Bazaar', -272, zc - 48], ['🛣 Sheher ka doosra kona', -170, zc - 48]); if (c) l.push(['🏥 Clinic', c.x, c.z]); } return l; };
+  taxi = window.DSAT_TAXI.install({ $, vehicles, peds, keys, angDiff, toast, banner, showPrompt, addMoney, pointBlocked, isSea, inBlock, groundY, createVehicle, removeVehicle, driveVehicle, startRide, endRide, nearestVehicle, closePhone, renderPhone, roadChaser(v, dt, to, sp, flee) { if (!v.ai) v.ai = { i: clamp(Math.round((v.pos.x + HALF) / CELL), 0, N), j: clamp(Math.round((v.pos.z + HALF) / CELL), 0, N), dx: 0, dz: 0 }; updateRoadChaser(v, dt, to, sp, flee); }, worldCollide: vehicleWorldCollide, P: () => P, curHouse: () => curHouse, flying: () => flying, gps: () => gpsWaypoint,
     clearGps() { gpsWaypoint = null; wpMarker.visible = false; gpsCache = null; }, openMap() { if ($('bigMap').hidden) toggleBigMap(); }, mapOpen: () => !$('bigMap').hidden, honk: () => sfx.horn(0.4), beep: () => tone(660, 0.12, 0.15), inGrid: (x, z) => Math.abs(x) < HALF + 8 && Math.abs(z) < HALF + 8,
     places() { const r = regionAt(P.pos.x, P.pos.z), l = r ? awayPlaces(r) : cityPlaces(), t = r ? null : gpsTarget0() || (nextMarker.visible ? nextMarker.position : null); if (gpsWaypoint && regionAt(gpsWaypoint.x, gpsWaypoint.z) === r) l.unshift(['📍 Mera GPS point', gpsWaypoint.x, gpsWaypoint.z, 2]); if (t && !regionAt(t.x, t.z)) l.unshift(['⭐ Mission ki jagah', t.x, t.z, 1]); return l; } });
 } catch (e) { console.warn('taxi off', e); }
@@ -6874,6 +6879,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { get lands() { return lands; }, get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();

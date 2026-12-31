@@ -26,6 +26,9 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 ## Flights
 Buy a ticket at an airport desk and board at the blue marker. You sit in the cabin for a few seconds and arrive outside the other airport. Press `Space` in the cabin to watch the whole flight instead.
 
+## Countries
+Verdantia (sunny coast), Sandstone (desert town with a fort, bazaar and oasis), Frostvale (snowy mountain village with an ice rink and a cable car) and Neon Bay (night city with a monorail and the Spire).
+
 ## Trains
 Every country has a railway station next to the airport road. Buy a ticket at the green marker, board at the blue marker with `E`, sit in the coach for a few seconds and get out at the other station. `Space` skips the ride. Tickets cost less than flights.
 
