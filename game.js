@@ -5385,10 +5385,11 @@ function planeInteract() {
   if (!flying) return false;
   if (P.seat) { if (beltOn(flying)) toast('Seat belt sign is on. You can get up once we are in the air'); else standInPlane(flying); return true; }
   const pl = flying; const [gx, gz] = planeLocal(pl, 0, -12.6);
-  if (dist2(P.pos.x, P.pos.z, CABIN.exit[0], CABIN.exit[1]) < 3.2 * 3.2) { leavePlane(); return true; }
+  if (pl.state === 'arrived') if (dist2(P.pos.x, P.pos.z, CABIN.exit[0], CABIN.exit[1]) < 3.2 * 3.2) { leavePlane(); return true; }
   if (dist2(P.pos.x, P.pos.z, gx, gz) < 2.6 * 2.6) { if (P.money >= 10) { addMoney(-10); P.health = Math.min(100, P.health + 25); toast('🥤 Snack and a drink · +25 health · -$10'); } else toast('Not enough cash'); return true; }
   const s = freeSeat(pl), [qx, qz] = planeLocal(pl, s.x, s.z);
   if (pl.state !== 'arrived' && dist2(P.pos.x, P.pos.z, qx, qz) < 2.4 * 2.4) { sitInPlane(pl, s); return true; }
+  if (dist2(P.pos.x, P.pos.z, CABIN.exit[0], CABIN.exit[1]) < 3.2 * 3.2) { leavePlane(); return true; }
   toast('Door: front right · Snacks: back of the cabin'); return true;
 }
 function nearGate() { for (const id in PLANES) { const pl = PLANES[id]; if (pl.state === 'parked' && dist2(P.pos.x, P.pos.z, pl.gateMarker.position.x, pl.gateMarker.position.z) < 4.5 * 4.5) return pl; } return null; }
