@@ -26,6 +26,9 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 ## Flights
 Buy a ticket at an airport desk and board at the blue marker. You sit in the cabin for a few seconds and arrive outside the other airport. Press `Space` in the cabin to watch the whole flight instead.
 
+## Trains
+Every country has a railway station next to the airport road. Buy a ticket at the green marker, board at the blue marker with `E`, sit in the coach for a few seconds and get out at the other station. `Space` skips the ride. Tickets cost less than flights.
+
 ## Taxi
 Phone (`U`) > Taxi bulao: pick a place from the list or click on the map. The cab drives up to you, `E` to get in, `Space` to skip the trip (`taxi.js`). It works in every city.
 
