@@ -36,7 +36,7 @@ window.DSAT_TAXI = { install(ctx) {
     const no = why(); if (no) { say(no); return false; } drop(); const P = ctx.P(), me = P.pos; let spot = null, score = -1;
     for (const r of [46, 36, 27]) { for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r; if (!free(x, z)) continue; let ok = true; for (let s = 6; s < r && ok; s += 2) if (!clear(me.x + Math.cos(a) * s, me.z + Math.sin(a) * s, 1.2)) ok = false; if (!ok) continue; const q = (ctx.inBlock(x, z) ? 0 : 1) + (Math.abs(Math.sin(a * 2)) < 0.3 ? 0.5 : 0); if (q > score) { score = q; spot = { x, z }; } } if (spot) break; }
     const far = !!spot; spot = spot || near(me.x, me.z, 5.5); if (!spot) { say('Yahan taxi ke liye jagah nahi hai. Thora khuli jagah par jao'); return false; }
-    const v = ctx.createVehicle('taxi', 0xf5c518, spot.x, spot.z, Math.atan2(me.x - spot.x, me.z - spot.z), 'chauffeur'); v.taxi = true; v.driverMesh.visible = true;
+    const v = ctx.createVehicle('taxi', 0xf5c518, spot.x, spot.z, Math.atan2(me.x - spot.x, me.z - spot.z), 'chauffeur'); put(v, spot); v.taxi = true; v.driverMesh.visible = true;
     Object.assign(S, { v, dest, fare, state: 'coming', t: 0, still: 0, best: 1e9, sp: far ? 8 : 0 }); S.log.push('book'); ctx.beep(); say('🚕 Taxi aa rahi hai · ' + dest.n + ' · $' + fare, 3.5); return true;
   }
   function arrive() { S.state = 'wait'; S.t = 0; S.v.vel.set(0, 0, 0); S.log.push('here'); ctx.honk(); ctx.banner('TAXI AA GAYI', 'E dabao aur baith jao', '#f5c518', 2.6); }
@@ -55,7 +55,7 @@ window.DSAT_TAXI = { install(ctx) {
   function skip() { if (fading) return; fading = 0.35; veil.style.opacity = 1; S.log.push('skip'); }
   function drive(v, dt) {
     if (S.v !== v) { v.vel.multiplyScalar(Math.exp(-4 * dt)); if (!v.passenger) v.role = 'parked'; return; }
-    S.t += dt; const P = v.passenger || ctx.P();
+    S.t += dt; if (S.state === 'coming') v.health = 100; const P = v.passenger || ctx.P();
     if (S.state === 'coming' || S.state === 'wait') {
       const d = hyp(v.pos, P.pos); if (S.state === 'wait') { v.vel.set(0, 0, 0); if (d > 26) { S.state = 'coming'; S.t = 0; S.sp = 0; } else if (S.t > 150) { drop(); say('Taxi wapas chali gayi'); return; } else if (!P.car && !P.ride && d < 9) ctx.showPrompt('🚕 E: taxi mein baitho · ' + S.dest.n); return; }
       if (P.car || P.heli || ctx.curHouse()) { v.vel.set(0, 0, 0); if (S.t > 90) drop(); return; }
@@ -67,7 +67,7 @@ window.DSAT_TAXI = { install(ctx) {
       if (d < S.best - 0.3) { S.best = d; S.still = 0; } else S.still += dt; return;
     }
     if (S.state === 'fade') { v.vel.set(0, 0, 0); if (S.t > 0.7) finish(); return; }
-    if (S.state !== 'ride') return;
+    if (S.state !== 'ride') return; v.health = Math.max(v.health, 60);
     const D = S.dest, d = hyp(v.pos, D), sp = keys.Space && !spaceWas; spaceWas = !!keys.Space;
     if (fading) { v.vel.multiplyScalar(Math.exp(-3 * dt)); fading -= dt; if (fading <= 0) { fading = 0; const s = near(D.x, D.z, 0, v) || D; put(v, s); P.pos.set(s.x, 0, s.z); S.state = 'fade'; S.t = 0; setTimeout(() => { veil.style.opacity = 0; }, 150); } return; }
     if (d < 13) { ctx.driveVehicle(v, { throttle: 0, steer: 0, handbrake: true }, dt); if (v.vel.length() < 1.5) finish(); return; }
