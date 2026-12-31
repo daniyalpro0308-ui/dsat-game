@@ -24,7 +24,7 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 - People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
 
 ## Drifting
-In a car, tap `Space` while steering with `A` or `D`, then hold `W` and the direction to keep sliding. Steer the other way to swing over, let go to straighten. Clean drifts pay money and refill the nitro, a crash loses the points (`drift.js`).
+In a car going faster than about 25 km/h, press `Space` (or brake with `S` above 33 km/h) and steer with `A` or `D`. Keep holding the direction to keep sliding, `W` keeps the speed up. Steer the other way to swing over, let go to straighten. Clean drifts pay money and refill the nitro, a crash loses the points (`drift.js`).
 
 ## Rain
 Cars throw up water in the rain, much more in a real puddle and at speed. People who get soaked stop and shout, and traffic can soak you too (`splash.js`). Try it: `F`, then `RAINY`.

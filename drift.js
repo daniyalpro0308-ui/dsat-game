@@ -6,11 +6,18 @@ window.DSAT_DRIFT = { install(ctx) {
   const { T, scene, angDiff } = ctx, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), can = (v) => !v.cfg.two && !v.cfg.boat && !v.towing && v.cfg.max >= 30;
   let best = 0; try { best = +localStorage.getItem('dsatcity_drift') || 0; } catch (e) { /* storage blocked */ }
   function end(v) { v.dr = false; v.drT = 0; }
+  let hintT = 0; const hint = (t) => { const n = performance.now(); if (ctx.toast && n - hintT > 6000) { hintT = n; ctx.toast(t, 2.5); } };
   function step(v, inp, dt, k) { // k: acc and max with boost and upgrades. Returns true while the car slides
-    const sp = Math.hypot(v.vel.x, v.vel.z); if (!v.dr) { const fs = v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading); if (!inp.handbrake || Math.abs(inp.steer) < 0.25 || fs < 8.5 || !can(v)) return false; v.dr = true; v.drT = 0; }
-    if (dt <= 0) return true; let dir = Math.atan2(v.vel.x, v.vel.z), b = angDiff(dir, v.heading); if (sp < 5 || Math.abs(b) > 1.45 || inp.throttle < 0 && sp < 9) { end(v); return false; }
-    const want = clamp(inp.steer * (inp.handbrake ? 0.98 : 0.74), -1, 1) * (inp.throttle > 0 || inp.handbrake ? 1 : 0.35); b += clamp(want - b, -1, 1) * Math.min(1, dt * (Math.sign(want) !== Math.sign(b) ? 3.4 : 2.7));
-    dir += b * Math.min(1.75, 27 / sp) * dt; let s = sp; const top = k.max * 0.5; if (inp.throttle > 0) s += k.acc * 0.55 * dt * clamp((1 - s / top) * 1.6, -1, 1); else if (inp.throttle < 0) s -= 13 * dt; else s *= Math.exp(-0.45 * dt); if (inp.handbrake) s *= Math.exp(-0.42 * dt); s = Math.max(0, s);
+    const sp = Math.hypot(v.vel.x, v.vel.z); if (!v.dr) { const fs = v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading); const turn = Math.abs(inp.steer) > 0.25;
+      v.hbT = inp.handbrake ? 0.7 : Math.max(0, (v.hbT || 0) - dt); v.brT = inp.throttle < 0 && turn && fs > 6 ? (v.brT || 0) + dt : 0; // Space counts for a moment after you let go; the foot brake works too
+      const foot = v.brT > 0.12 && fs > 9; if (!turn || !(v.hbT > 0 || foot)) return false;
+      if (!can(v)) { if (inp.handbrake && fs > 5 && !v.cfg.boat) hint('Is gaari mein drift nahi hoti. Koi car lo'); return false; }
+      if (fs < 6.5) { if (inp.handbrake && fs > 1) hint('Drift ke liye thori speed pakro (25 km/h se upar)'); return false; }
+      v.dr = true; v.drT = 0; v.brT = 0; v.kick = 0.45; }
+    if (dt <= 0) return true; let dir = Math.atan2(v.vel.x, v.vel.z), b = angDiff(dir, v.heading); if (sp < 5 || Math.abs(b) > 1.45 || inp.throttle < 0 && sp < 6) { end(v); return false; }
+    v.kick = Math.max(0, (v.kick || 0) - dt); const slide = inp.handbrake || inp.throttle < 0 || v.kick > 0;
+    const want = clamp(inp.steer * (slide ? 1 : 0.76), -1, 1) * (inp.throttle || slide ? 1 : 0.85); b += clamp(want - b, -1, 1) * Math.min(1, dt * (Math.sign(want) !== Math.sign(b) ? 3.4 : slide ? 4.2 : 2.7));
+    dir += b * Math.min(1.75, 27 / sp) * dt; let s = sp; const top = k.max * 0.5; if (inp.throttle > 0) s += k.acc * 0.55 * dt * clamp((1 - s / top) * 1.6, -1, 1); else if (inp.throttle < 0) s -= 6 * dt; else s *= Math.exp(-0.45 * dt); if (inp.handbrake) s *= Math.exp(-0.42 * dt); s = Math.max(0, s);
     v.vel.set(Math.sin(dir) * s, 0, Math.cos(dir) * s); v.heading = dir + b; v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.steer += (clamp(inp.steer * 0.18 - b * 0.7, -0.6, 0.6) - v.steer) * Math.min(1, dt * 9); v.drift = Math.abs(Math.sin(b)) * s; v.slip = b;
     v.drT = Math.abs(b) < 0.13 ? v.drT + dt : 0; if (v.drT > 0.32) end(v); return true;
   }
