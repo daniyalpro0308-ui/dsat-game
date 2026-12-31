@@ -42,7 +42,7 @@ window.DSAT_TAXI = { install(ctx) {
   function arrive() { S.state = 'wait'; S.t = 0; S.v.vel.set(0, 0, 0); S.log.push('here'); ctx.honk(); ctx.banner('TAXI AA GAYI', 'E dabao aur baith jao', '#f5c518', 2.6); }
   function board(any) {
     const v = S.v, P = ctx.P(); if (!v || !v.alive || (S.state !== 'wait' && S.state !== 'coming') || P.car || P.ride || P.heli) return false; const d = hyp(v.pos, P.pos); if (d > 9) return false;
-    if (!any && d > 5.5) { const o = ctx.nearestVehicle(3.6); if (o && o !== v) return false; }
+    if (!any && S.state !== 'wait' && d > 5.5) { const o = ctx.nearestVehicle(3.6); if (o && o !== v) return false; }
     if (P.money < S.fare) { say('Paise kam hain. Kiraya $' + S.fare + ' hai'); return true; }
     ctx.startRide(v); return true;
   }
