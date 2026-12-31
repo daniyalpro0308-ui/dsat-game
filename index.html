@@ -20,6 +20,8 @@
       <div class="m-timer" id="missionTimer" hidden>0:00</div>
     </section>
 
+    <section id="vitals"><div class="v-h"><span>❤</span><i><u id="vHealth"></u></i></div><div class="v-s"><span>⚡</span><i><u id="vStam"></u></i></div><div class="v-f"><span>◈</span><i><u id="vFocus"></u></i></div></section>
+
     <section class="stats">
       <div class="clock" id="clock">18:00</div>
       <div class="money" id="money">$0</div>
@@ -78,7 +80,7 @@
         <div class="cc-pedals"><button id="ccBrake" type="button" class="cc-pedal brake">BRAKE</button><button id="ccGas" type="button" class="cc-pedal gas">GAS</button></div>
       </div>
     </div>
-    <div id="weaponWheel" hidden><div class="ww-ring" id="wwRing"></div><div class="ww-center"><b id="wwName">PISTOL</b><small id="wwAmmo"></small></div></div>
+    <div id="weaponWheel" hidden><div class="ww-tabs"><b>WEAPONS</b><span>ITEMS: 4 · 5</span></div><div class="ww-ring" id="wwRing"></div><div class="ww-center"><b id="wwName">PISTOL</b><small id="wwAmmo"></small></div><div class="ww-items"><div><i>🩹</i><b id="wwMed">2</b><kbd>4</kbd></div><div><i>🥤</i><b id="wwEnergy">2</b><kbd>5</kbd></div></div></div>
     <div id="buildHint" hidden><b>BUILD MODE</b> · item: <span id="buildItem">Sofa</span><br><kbd>Scroll</kbd> change item · <kbd>R</kbd> rotate · <kbd>Click</kbd> place · <kbd>X</kbd> delete · <kbd>B</kbd> done</div>
 
     <div id="switchWheel" hidden>
@@ -89,7 +91,7 @@
 
     <div class="keys-hint">
       <span><kbd>WASD</kbd> move/drive</span><span><kbd>E</kbd> car</span><span><kbd>Click</kbd> shoot</span>
-      <span><kbd>Shift</kbd> run / car boost</span><span><kbd>Space</kbd> jump/handbrake</span><span><kbd>Tab</kbd>/<kbd>1-3</kbd> switch</span><span><kbd>Q</kbd> weapons</span><span><kbd>F</kbd> cheats</span><span><kbd>T</kbd> talk</span><span><kbd>X</kbd> holster</span><span><kbd>O</kbd> modes</span><span><kbd>U</kbd> phone</span><span><kbd>M</kbd> map</span><span><kbd>J</kbd> online</span><span><kbd>B</kbd> build (indoors)</span>
+      <span><kbd>Shift</kbd> run / car boost</span><span><kbd>Space</kbd> jump/handbrake</span><span><kbd>Tab</kbd>/<kbd>1-3</kbd> switch</span><span><kbd>Q</kbd> weapons</span><span><kbd>4</kbd> medkit</span><span><kbd>5</kbd> energy</span><span><kbd>Z</kbd> slow motion</span><span><kbd>F</kbd> cheats</span><span><kbd>T</kbd> talk</span><span><kbd>X</kbd> holster</span><span><kbd>O</kbd> modes</span><span><kbd>U</kbd> phone</span><span><kbd>M</kbd> map</span><span><kbd>J</kbd> online</span><span><kbd>B</kbd> build (indoors)</span>
     </div>
   </div>
 
@@ -236,8 +238,10 @@
   <script src="lib/people.js"></script>
   <script src="lib/car-model.js"></script>
   <script src="cars.js"></script>
+  <script src="rides.js"></script>
   <script src="town.js"></script>
   <script src="prison.js"></script>
+  <script src="coral.js"></script>
   <script src="graphics.js"></script>
   <script src="pathtracer.js"></script>
   <script src="game.js"></script>
