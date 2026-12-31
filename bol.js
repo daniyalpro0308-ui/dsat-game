@@ -78,6 +78,7 @@ window.DSAT_BOL = { install(ctx) {
   function update(dt) {
     const busy = ctx.busy(); if (busy) { if (now || q.length) stop(); return; }
     const J = ctx.jail(), g = J && J.guard;
+    if (now && now.s !== 'h' && (now.s.isVehicle ? !now.s.alive : !ctx.peds.includes(now.s)) || now && now.s !== 'h' && Math.hypot(now.s.pos.x - heroPos().x, now.s.pos.z - heroPos().z) > 34) stop(); // the speaker is gone
     if (now) { now.t -= dt; if (now.t <= 0) { now = null; el.style.opacity = 0; } }
     if (!now && q.length) { const n = q.shift(); if (n[0].late) { if (g) n[0] = g; else { q.unshift(n); return; } } if (n[0] !== 'h' && (n[0].state === 'down' || n[0].alive === false)) q.length = 0; else start(n); }
     if (now) { const p = pos(now.s), P = ctx.P(), y = now.s === 'h' ? (P.car ? P.car.pos.y + 2.1 : P.y + 2.15) : now.s.isVehicle ? p.y + 2.2 : p.y + 2.15; v3.set(p.x, y, p.z).project(ctx.camera); const w = innerWidth, h = innerHeight, back = v3.z > 1; const X = back ? w / 2 : (v3.x + 1) / 2 * w, Y = back ? h * 0.3 : (1 - v3.y) / 2 * h; el.style.transform = `translate(${Math.max(150, Math.min(w - 150, X)).toFixed(0)}px,${Math.max(90, Math.min(h - 90, Y)).toFixed(0)}px) translate(-50%,-100%)`; el.style.opacity = 1; }
