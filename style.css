@@ -57,7 +57,7 @@ button{font-family:inherit;cursor:pointer}
 #prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:9px 16px;background:var(--glass);border-radius:8px;font:600 14px Inter;white-space:nowrap}
 #subtitle{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);max-width:min(760px,90vw);text-align:center;font:600 20px Inter;text-shadow:0 2px 4px #000,0 0 10px #000}
 #subtitle b{margin-right:8px}
-#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:10px 18px;background:var(--glass);border-radius:8px;font:600 15px Inter;text-align:center}
+#toast{position:absolute;left:50%;top:max(22%,136px);transform:translateX(-50%);padding:10px 18px;background:var(--glass);border-radius:8px;font:600 15px Inter;text-align:center}
 #banner{position:absolute;left:0;right:0;top:36%;text-align:center;padding:18px 0;background:linear-gradient(90deg,transparent,rgba(0,0,0,.7) 30%,rgba(0,0,0,.7) 70%,transparent)}
 .b-title{font:700 clamp(36px,7vw,72px) Oswald,Impact,sans-serif;letter-spacing:.06em;color:var(--accent);text-shadow:0 4px 14px #000}
 .b-sub{font:600 18px Inter;color:#fff;margin-top:4px}
