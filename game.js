@@ -5043,7 +5043,7 @@ function buildAirport(ap, label) {
 
 /* --- Verdantia island: sea, land, a small coastal town --- */
 {
-  const sea = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-400, -0.7, -3000); scene.add(sea);
+  const sea = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-400, -0.7, -3000); scene.add(sea); sea.material.polygonOffset = true; sea.material.polygonOffsetFactor = 12; sea.material.polygonOffsetUnits = 90; // the sea never shows through the land from far away
   const land = new T.Mesh(new T.PlaneGeometry(R2.x1 - R2.x0, R2.z1 - R2.z0), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set((R2.x0 + R2.x1) / 2, 0, (R2.z0 + R2.z1) / 2); land.receiveShadow = true; scene.add(land); land.userData.verLand = true;
   const sand = flatBox(70, R2.z1 - R2.z0, new T.MeshStandardMaterial({ color: 0xe0cc95, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), R2.x1 - 35, 0.02, (R2.z0 + R2.z1) / 2); void sand;
 }
