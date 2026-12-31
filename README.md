@@ -23,6 +23,9 @@ Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.
 - The prison (door inside A block) and the police station can be entered
 - People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
 
+## Taxi
+Phone (`U`) > Taxi bulao: pick a place from the list or click on the map. The cab drives up to you, `E` to get in, `Space` to skip the trip (`taxi.js`). It works in every city.
+
 ## Drifting
 In a car going faster than about 25 km/h, press `Space` (or brake with `S` above 33 km/h) and steer with `A` or `D`. Keep holding the direction to keep sliding, `W` keeps the speed up. Steer the other way to swing over, let go to straighten. Clean drifts pay money and refill the nitro, a crash loses the points (`drift.js`).
 

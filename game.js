@@ -596,6 +596,7 @@ function inBlock(x, z) {
   return ux % CELL < BLOCK && uz % CELL < BLOCK;
 }
 var splash = null; // water thrown up in the rain (splash.js)
+var taxi = null; // phone taxi (taxi.js)
 var drift = null; // sliding, tyre marks, drift points (drift.js)
 var jail = null, bol = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
 var life = null; // sunset road, forest, islands and street life (life.js)
@@ -2010,7 +2011,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyK' && !e.repeat) { vcToggleSpk(); return; }
   if (e.code === 'KeyO' && !paused && !e.repeat) { openModes(); return; }
   if (e.code === 'KeyX' && !buildMode && !e.repeat) { holster(); return; }
-  if (e.code === 'KeyG' && !P.car && !e.repeat) { if (P.ride) endRide(); else if (!curHouse) { const v = nearestRideable(4.2); if (v) startRide(v); else toast('No car with a driver nearby'); } return; }
+  if (e.code === 'KeyG' && !P.car && !e.repeat) { if (P.ride) endRide(); else if (taxi && taxi.board(true)) { /* in the cab */ } else if (!curHouse) { const v = nearestRideable(4.2); if (v) startRide(v); else toast('No car with a driver nearby'); } return; }
   if (chatOpen) return;
   if (e.code === 'Escape' && !e.repeat && softLook()) { setPaused(true); return; }
   if (e.code === 'KeyJ' && !paused && !e.repeat) { e.preventDefault(); openMp(); return; }
@@ -2162,6 +2163,7 @@ function toggleVehicle() {
   if (P.heli) { exitHeli(false); return; }
   if (P.ride) { endRide(); return; }
   if (P.car) { exitVehicle(false); return; }
+  if (taxi && taxi.board()) return;
   if (tryDoor()) return;
   if (curHouse) return;
   if (nearHeli()) { enterHeli(); return; }
@@ -3277,7 +3279,7 @@ function maintainPopulation() {
 function update(dt) {
   elapsed += dt; edgeLook(dt);
   promptText = '';
-  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (verd) verd.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt); if (drift) drift.update(dt); if (splash) splash.update(dt);
+  const clock = updateSky(dt); updateWeather(dt); if (gfx) gfx.update(dt); if (town) town.update(dt); if (prison) prison.update(dt); if (coral) coral.update(dt); if (verd) verd.update(dt); if (life) life.update(dt); if (jail) jail.update(dt); if (bol) bol.update(dt); if (taxi) taxi.update(dt); if (drift) drift.update(dt); if (splash) splash.update(dt);
   if (++waterTick % 2 === 0 && !curHouse) {
     waveDisp.offset.set(elapsed * 0.012, elapsed * 0.007); // the displacement map scrolls (normal map follows the same UV transform)
   }
@@ -4492,12 +4494,13 @@ function startRide(v) {
   pm.position.copy(v.driverMesh.position); pm.position.x = v.cfg.two ? 0 : -Math.abs(v.driverMesh.position.x || 0.42); if (v.cfg.two) { pm.position.z -= 0.55; pm.position.y += 0.05; } v.group.add(pm); v.passMesh = pm;
   P.ride = v; v.passenger = P; v.coming = false; v.arrived = false;
   const o = charOfCar(v);
-  if (v.taxi) { addMoney(-50); toast(gpsWaypoint ? '🚕 Taking you to your GPS point · E to get out' : '🚕 Open the map (M) and click where you want to go', 4); }
+  if (v.taxi && taxi) taxi.start(v);
+  else if (v.taxi) { addMoney(-50); toast(gpsWaypoint ? '🚕 Taking you to your GPS point · E to get out' : '🚕 Open the map (M) and click where you want to go', 4); }
   else if (o) { v.role = 'chauffeur'; v.ai = null; toast(cap(o.def.name) + ' is driving · set a GPS point on the map (M) to choose where · E to get out', 4.5); }
   else toast('You are riding as a passenger · E to get out · you can still shoot', 3.5);
 }
 function endRide(who = P) {
-  const v = who.ride; if (!v) return;
+  const v = who.ride; if (!v) return; if (taxi && v.taxi) taxi.ended(v);
   if (v.passMesh) { v.group.remove(v.passMesh); v.passMesh = null; }
   const h = who.human; v.group.remove(h); scene.add(h); if (h.userData.model) h.userData.model.visible = true;
   const lx = Math.cos(v.heading), lz = -Math.sin(v.heading);
@@ -4514,6 +4517,7 @@ function updatePassenger(dt) {
   P.pos.set(v.pos.x, 0, v.pos.z); P.y = v.pos.y + 0.4; P.face = v.heading;
 }
 function updateChauffeur(v, dt) {
+  if (v.taxi && taxi) { taxi.drive(v, dt); return; }
   if (!v.ai) v.ai = { i: clamp(Math.round((v.pos.x + HALF) / CELL), 0, N), j: clamp(Math.round((v.pos.z + HALF) / CELL), 0, N), dx: 0, dz: 0 };
   if ((v.taxi || v.coming) && !v.passenger) {
     const d = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z); const who = charOfCar(v);
@@ -4859,7 +4863,7 @@ function undent(v) { const body = v.group.children[0]; if (!v.dentBase || !body)
 let phoneOpen = false;
 const PHONE_APPS = [
   { name: '📊 My stats', desc: 'Skills, packages, stunts, gang turfs', fn: () => { $('phoneList').innerHTML = statsHtml(); return 'keep'; } },
-  { name: '🚕 Call a taxi', desc: 'A cab comes to you · set a GPS point on the map, press G to ride · $50', fn: () => callTaxi() },
+  { name: '🚕 Taxi bulao', desc: 'Jagah chuno, taxi aap ke paas aayegi · $20 se shuru', fn: () => (taxi ? taxi.menu() : callTaxi()) },
   { name: '🚗 Deliver my car', desc: 'Your own car is brought next to you · $200', cost: 200, fn: () => deliverCar() },
   { name: '🔧 Call a mechanic', desc: 'Fix the car you are in · $300', cost: 300, fn: () => { if (!P.car) { toast('Get in a car first'); return false; } P.car.health = 100; undent(P.car); toast('Mechanic fixed your car'); } },
   { name: '🤝 Bribe the police', desc: 'Clear your wanted level · $5,000', cost: 5000, fn: () => { if (!wanted) { toast('You are not wanted'); return false; } clearWanted(); toast('The cops look the other way…'); } },
@@ -6820,6 +6824,13 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyL" && !e.repeat && !cheatOpen && !talkOpen && !shopOpen && !setOpen && !chatOpen && !mpOpen && !phoneOpen && !modeOpen) togglePhoto();
 }, true);
 $("photoBtn").addEventListener("click", togglePhoto);
+if (window.DSAT_TAXI) try {
+  const cityPlaces = () => [['✈ Airport', -455, AIRPORTS.city.desk.z], ['🏥 Hospital', blockMin(1) + 30, blockMin(1) - 4], ['👮 Police station', blockMin(6) + 30, blockMin(2) - 4], ['🏙 DSAT Tower', blockMin(4) + 30, blockMin(3) - 4], ['🌳 Central Park', blockMin(2) + 30, blockMin(3) - 4], ["🏡 Yarwish ka ghar", blockMin(0) + 30, blockMin(7) - 4], ['🔧 Jarvis ka garage', blockMin(7) + 30, blockMin(4) - 4], ['🎡 Vesper Pier', PIER.x, SHORE - 26], ['🌇 Sunset Road', 320, -145], ['🌸 Sakura Town', town ? town.spawn[0] : 528, town ? town.spawn[1] : 296], ['🎨 Coral Plaza', -430, 221], ['⛓ State Prison', prison ? prison.release[0] : 300, prison ? prison.release[1] : 5]];
+  const awayPlaces = (r) => { const zc = (r.z0 + r.z1) / 2, ap = AIRPORTS[r.id], l = [['✈ Airport', -455, ap ? ap.desk.z : zc]]; if (r.id === 'ver') l.push(['🧺 Bazaar', -272, -4598], ['⛪ Cathedral', -204, -4598], ['🏨 Resort', -136, -4666], ['🏥 Clinic', -340, -4598], ['🏖 Beach', 230, -4640], ['🌊 Lighthouse', 230, -4790]); else { const c = r.clinic && r.clinic(); l.push(['🏘 Sheher ka bazaar', -306, zc - 116], ['🛣 Sheher ka doosra kona', -170, zc - 48]); if (c) l.push(['🏥 Clinic', c.x, c.z]); } return l; };
+  taxi = window.DSAT_TAXI.install({ $, vehicles, peds, keys, angDiff, toast, banner, showPrompt, addMoney, pointBlocked, isSea, inBlock, groundY, createVehicle, removeVehicle, driveVehicle, startRide, endRide, nearestVehicle, closePhone, renderPhone, roadChaser: updateRoadChaser, worldCollide: vehicleWorldCollide, P: () => P, curHouse: () => curHouse, flying: () => flying, gps: () => gpsWaypoint,
+    clearGps() { gpsWaypoint = null; wpMarker.visible = false; gpsCache = null; }, openMap() { if ($('bigMap').hidden) toggleBigMap(); }, mapOpen: () => !$('bigMap').hidden, honk: () => sfx.horn(0.4), beep: () => tone(660, 0.12, 0.15), inGrid: (x, z) => Math.abs(x) < HALF + 8 && Math.abs(z) < HALF + 8,
+    places() { const r = regionAt(P.pos.x, P.pos.z), l = r ? awayPlaces(r) : cityPlaces(), t = r ? null : gpsTarget0() || (nextMarker.visible ? nextMarker.position : null); if (gpsWaypoint && regionAt(gpsWaypoint.x, gpsWaypoint.z) === r) l.unshift(['📍 Mera GPS point', gpsWaypoint.x, gpsWaypoint.z, 2]); if (t && !regionAt(t.x, t.z)) l.unshift(['⭐ Mission ki jagah', t.x, t.z, 1]); return l; } });
+} catch (e) { console.warn('taxi off', e); }
 if (window.DSAT_DRIFT) try { drift = window.DSAT_DRIFT.install({ T, scene, A, angDiff, emit, addMoney, nosCap, toast, P: () => P }); } catch (e) { console.warn('drift off', e); }
 if (window.DSAT_SPLASH) try { splash = window.DSAT_SPLASH.install({ T, WX, tfbm, HALF, ROAD, inBlock, peds, vehicles, velOf, keys, noiseHit, P: () => P, bol: () => bol, curHouse: () => curHouse, pool: (n) => particlePool(n, smokeTex, T.NormalBlending) }); } catch (e) { console.warn('splash off', e); }
 if (window.DSAT_BOL) try {
@@ -6832,6 +6843,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();
