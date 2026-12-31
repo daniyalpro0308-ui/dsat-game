@@ -5044,7 +5044,7 @@ function buildAirport(ap, label) {
 /* --- Verdantia island: sea, land, a small coastal town --- */
 {
   const sea = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-400, -0.7, -3000); scene.add(sea);
-  const land = new T.Mesh(new T.PlaneGeometry(R2.x1 - R2.x0, R2.z1 - R2.z0), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set((R2.x0 + R2.x1) / 2, 0, (R2.z0 + R2.z1) / 2); land.receiveShadow = true; scene.add(land);
+  const land = new T.Mesh(new T.PlaneGeometry(R2.x1 - R2.x0, R2.z1 - R2.z0), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set((R2.x0 + R2.x1) / 2, 0, (R2.z0 + R2.z1) / 2); land.receiveShadow = true; scene.add(land); land.userData.verLand = true;
   const sand = flatBox(70, R2.z1 - R2.z0, new T.MeshStandardMaterial({ color: 0xe0cc95, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), R2.x1 - 35, 0.02, (R2.z0 + R2.z1) / 2); void sand;
 }
 const VER = { towns: [], locals: [], clinic: { x: -150, z: -4410 }, old: null };
@@ -5100,7 +5100,7 @@ const map2Rects = [];
   // a few cars to borrow
   createVehicle('sedan', 0xf4d35e, bx0 + 1.2, bz0 + 30, 0, 'parked'); createVehicle('muscle', 0xed6a5a, bx0 + 34, bz0 + 1.2, Math.PI / 2, 'parked');
   createVehicle('suv', 0x5ca4a9, bx0 + 137.2, bz0 + 100, 0, 'parked'); createVehicle('bike', 0xe63232, bx0 + 205, bz0 + 176, Math.PI, 'parked');
-  VER.old = { objs: scene.children.slice(n0).filter((o) => o.isMesh), colliders: colliders.slice(c0), blockers: blockers.slice(b0) };
+  VER.old = { objs: scene.children.filter((o, i) => o.userData.verLand || i >= n0 && o.isMesh), colliders: colliders.slice(c0), blockers: blockers.slice(b0) };
 }
 const AP_CITY = buildAirport(AIRPORTS.city, 'LOS AZULES INTERNATIONAL');
 const AP_VER = buildAirport(AIRPORTS.ver, 'VERDANTIA AIRPORT');
