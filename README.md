@@ -17,3 +17,8 @@ An original open-world 3D browser game. Play as Daniyal, Jarvis and Yarwish: sto
 The 26 realistic people come from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT licence, see `lib/rb/LICENSE.txt`).
 
 Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.txt`). The 3D car model is credited on the start screen of the game.
+
+## Jail, police station and street talk
+- Get arrested and you wake up in a cell: `E` pays the bail, hold `H` to pick the lock while the guard is away, or wait 45 seconds. Cheat: `F`, then `JAIL`
+- The prison (door inside A block) and the police station can be entered
+- People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
