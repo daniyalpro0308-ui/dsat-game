@@ -9,6 +9,11 @@ window.DSAT_TAXI = { install(ctx) {
   const clear = (x, z, r = 1.5) => { for (const [a, b] of [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]]) if (ctx.pointBlocked(x + a, 0.8, z + b)) return false; return !ctx.isSea(x, z); };
   const free = (x, z, me) => clear(x, z) && !vehicles.some((o) => o !== me && Math.hypot(o.pos.x - x, o.pos.z - z) < 5);
   function near(x, z, r0, me) { for (let r = r0; r < r0 + 45; r += 2.5) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 + r, q = x + Math.cos(a) * r, w = z + Math.sin(a) * r; if (free(q, w, me) && Math.abs(ctx.groundY(q, w) - ctx.groundY(x, z)) < 1.5) return { x: q, z: w }; } return null; }
+  // a place you can board from (under 8 m); in narrow spots a tighter one, and at worst right beside you
+  function beside(p, me) {
+    for (const cr of [1.5, 1, 0.5]) for (let r = 4.4; r < 8.2; r += 0.9) for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (clear(x, z, cr) && !vehicles.some((o) => o !== me && Math.hypot(o.pos.x - x, o.pos.z - z) < 2 + cr * 2) && Math.abs(ctx.groundY(x, z) - ctx.groundY(p.x, p.z)) < 1.5) return { x, z }; }
+    return { x: p.x + 4.6, z: p.z };
+  }
   function put(v, s, face) { v.pos.set(s.x, ctx.groundY(s.x, s.z), s.z); v.vel.set(0, 0, 0); if (face != null) v.heading = face; v.ai = null; }
 
   /* ---------- phone page ---------- */
@@ -55,7 +60,7 @@ window.DSAT_TAXI = { install(ctx) {
       const d = hyp(v.pos, P.pos); if (S.state === 'wait') { v.vel.set(0, 0, 0); if (d > 26) { S.state = 'coming'; S.t = 0; S.sp = 0; } else if (S.t > 150) { drop(); say('Taxi wapas chali gayi'); return; } else if (!P.car && !P.ride && d < 9) ctx.showPrompt('🚕 E: taxi mein baitho · ' + S.dest.n); return; }
       if (P.car || P.heli || ctx.curHouse()) { v.vel.set(0, 0, 0); if (S.t > 90) drop(); return; }
       if (d < 6.2) { arrive(); return; }
-      if (S.t > 11 || S.still > 2.5) { const s = near(P.pos.x, P.pos.z, 4.8, v); S.still = 0; S.t = 0; if (s) { put(v, s, Math.atan2(P.pos.x - s.x, P.pos.z - s.z) + Math.PI / 2); arrive(); } return; }
+      if (S.t > 11 || S.still > 2.5) { const s = beside(P.pos, v); S.still = 0; S.t = 0; put(v, s, Math.atan2(P.pos.x - s.x, P.pos.z - s.z) + Math.PI / 2); arrive(); return; }
       let turn = angDiff(v.heading, Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z)); let want = Math.min(13, 2.2 + (d - 5) * 0.55); if (d < 15) want = Math.min(want, 4.4); const sh = Math.sin(v.heading), ch = Math.cos(v.heading);
       for (const p of ctx.peds) { const ax = p.pos.x - v.pos.x, az = p.pos.z - v.pos.z, f = ax * sh + az * ch; if (f > 0 && f < 9 && Math.abs(ax * ch - az * sh) < 2) want = Math.min(want, 2.5); }
       S.sp += Math.max(-13 * dt, Math.min(6 * dt, want - S.sp)); v.heading += Math.max(-1, Math.min(1, turn * 2.5)) * Math.min(2, S.sp * 0.35) * dt; v.steer = Math.max(-0.5, Math.min(0.5, turn)); v.vel.set(Math.sin(v.heading) * S.sp, 0, Math.cos(v.heading) * S.sp); v.pos.addScaledVector(v.vel, dt); ctx.worldCollide(v, dt);
