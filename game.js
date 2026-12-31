@@ -320,7 +320,7 @@ const skyMat = new T.ShaderMaterial({
     float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
     void main(){ vec3 d = normalize(vDir); float h = clamp(d.y,0.0,1.0);
       vec3 col = mix(bottom, top, pow(h, 0.55));
-      if (d.y < 0.0) col = bottom * 0.85;
+      if (d.y < 0.0) col = bottom * (1.0 - 0.15 * smoothstep(0.25, 0.7, -d.y)); // same colour as the fog at the horizon
       float s = max(dot(d, normalize(sunDir)), 0.0);
       col += sunColor * (pow(s, 900.0) * 6.0 * hdr + smoothstep(0.99986, 0.99993, s) * 9.0 * hdr + pow(s, 160.0) * 0.6 * hdr + pow(s, 12.0) * 0.28); // HDR sun: far brighter than 1.0, lights reflections + bloom
       float st = step(0.9975, hash(floor(d * 380.0))) * night * smoothstep(0.02, 0.25, d.y);
