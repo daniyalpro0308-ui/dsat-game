@@ -2592,7 +2592,7 @@ function playerDown(kind) {
   if (kind === 'FLATLINED') { const pr = P.human.userData.parts; P.human.rotation.x = -Math.PI / 2; void pr; }
 }
 /* ================= boats, sea, towing, locked cars, vitals ================= */
-const farSea = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -1.5; scene.add(farSea);
+const farSea = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -1.5; scene.add(farSea); farSea.material.polygonOffset = true; farSea.material.polygonOffsetFactor = 3; farSea.material.polygonOffsetUnits = 60;
 const COUNTRIES = [['LOS AZULES', 0, 0], ['VERDANTIA', -390, -4550], ['SANDSTONE', -390, -9550], ['FROSTVALE', -390, -14550], ['NEON BAY', -390, -19550]];
 if (window.DSAT_RIDES) {
   for (const [k, c, x, z, h] of [['boat', 0xc22f2f, PIER.x + 7.6, SHORE + 34, 0], ['boat', 0x1f5fa8, PIER.x - 7.6, SHORE + 58, Math.PI], ['jetski', 0xf2c230, 40, SHORE + 9, 0], ['jetski', 0x2ea58c, 52, SHORE + 9, 0], ['boat', 0xf07a1c, 560, 350, Math.PI / 2], ['jetski', 0xd9407f, -120, SHORE + 9, 0]]) createVehicle(k, c, x, z, h, 'parked');
@@ -5043,7 +5043,7 @@ function buildAirport(ap, label) {
 
 /* --- Verdantia island: sea, land, a small coastal town --- */
 {
-  const sea = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-400, -0.7, -3000); scene.add(sea); sea.material.polygonOffset = true; sea.material.polygonOffsetFactor = 12; sea.material.polygonOffsetUnits = 90; // the sea never shows through the land from far away
+  const sea = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshStandardMaterial({ color: 0x2a6a96, roughness: 0.25, metalness: 0.1 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-400, -0.7, -3000); scene.add(sea); sea.material.polygonOffset = true; sea.material.polygonOffsetFactor = 3; sea.material.polygonOffsetUnits = 40; // the sea never shows through the land from far away
   const land = new T.Mesh(new T.PlaneGeometry(R2.x1 - R2.x0, R2.z1 - R2.z0), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set((R2.x0 + R2.x1) / 2, 0, (R2.z0 + R2.z1) / 2); land.receiveShadow = true; scene.add(land); land.userData.verLand = true;
   const sand = flatBox(70, R2.z1 - R2.z0, new T.MeshStandardMaterial({ color: 0xe0cc95, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), R2.x1 - 35, 0.02, (R2.z0 + R2.z1) / 2); void sand;
 }
