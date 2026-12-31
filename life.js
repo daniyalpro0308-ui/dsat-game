@@ -16,7 +16,7 @@ window.DSAT_LIFE = { install(ctx, kit) {
 
   /* ---------- Sunset Road: x 303..502, middle line z = -148 ---------- */
   const RZ = -148, XA = 303, XB = 502;
-  at(0, 0); flat('asphalt', XA - 8, RZ - 6, XB, RZ + 6, 0.02, '#8d8f94'); flat('pave', XA, RZ - 10, XB, RZ - 6, 0.06, '#c9c4ba'); flat('pave', XA, RZ + 6, XB, RZ + 10, 0.06, '#c9c4ba'); flat('asphalt', XB - 2, RZ - 10, XB + 16, RZ + 10, 0.015, '#8d8f94');
+  at(0, 0); for (let x = XA - 8; x < XB; x += 9) flat('asphalt', x, RZ - 6, Math.min(XB, x + 9), RZ + 6, 0.02, '#8d8f94'); flat('pave', XA, RZ - 10, XB, RZ - 6, 0.06, '#c9c4ba'); flat('pave', XA, RZ + 6, XB, RZ + 10, 0.06, '#c9c4ba'); flat('asphalt', XB - 2, RZ - 10, XB + 16, RZ + 10, 0.015, '#8d8f94');
   for (let x = XA; x < XB - 4; x += 7) bx('paint', x + 2, 0.03, RZ, 3.4, 0.02, 0.18, '#e9c23a'); for (const x of [360, 402, 455]) for (let k = -5; k <= 5; k += 1.25) bx('paint', x, 0.035, RZ + k, 3, 0.02, 0.6, '#ece9e0');
   for (let x = 312; x < XB; x += 27) for (const s of [-1, 1]) { at(x, RZ + s * 9.3); tube('metal', [0, 0, 0], [0, 6.2, 0], 0.11, 0.07, '#2a2d31', 8); bx('metal', 0, 6.2, -s * 0.9, 0.12, 0.1, 1.9, '#2a2d31'); bx('glow', 0, 6.1, -s * 1.7, 0.35, 0.08, 0.7, '#ffe2ae'); solid(x, RZ + s * 9.3, 0.35, 0.35, 6); }
   // a plain modern building: glass front towards the road (front = +z in local space)

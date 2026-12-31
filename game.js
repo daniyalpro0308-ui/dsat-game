@@ -659,7 +659,7 @@ function addSign(text, bg, fg, x, y, z, w, h, rotY, glow) {
 const neonSigns = [];
 
 // ground, asphalt, beach, water
-const groundMesh = new T.Mesh(new T.PlaneGeometry(3400, 2042), new T.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+const groundMesh = new T.Mesh(new T.PlaneGeometry(3400, 2042, 68, 40), new T.MeshStandardMaterial({ map: grassTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }));
 { const uv = groundMesh.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.6); } groundMesh.position.z = -679; // stops at the shore: it used to poke up through the sea
 groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.y = -0.06; groundMesh.receiveShadow = true; scene.add(groundMesh);
 const asphalt = new T.Mesh(new T.PlaneGeometry(N * CELL + ROAD, N * CELL + ROAD), new T.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 }));
@@ -3254,7 +3254,8 @@ function maintainPopulation() {
   let traffic = 0; for (const v of vehicles) if (v.role === 'traffic') traffic++;
   if (traffic < TRAFFIC_N) spawnTraffic(started ? 90 : 0);
   for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > 330 * 330) removeVehicle(v);
-  if (peds.length < PED_N * (night > 0.7 ? 0.6 : 1)) spawnPed(started); // fewer people late at night
+  let walkers = 0; for (const p of peds) if (!p.local && !p.gang && !p.warden) walkers++; // shop staff and gangs do not count as people on the street
+  if (walkers < PED_N * (night > 0.7 ? 0.6 : 1)) spawnPed(started); // fewer people late at night
   for (const p of peds.slice()) if (!p.warden && !p.gang && !p.local && dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 300 * 300) removePed(p);
 }
 function update(dt) {
