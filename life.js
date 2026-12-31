@@ -94,7 +94,8 @@ window.DSAT_LIFE = { install(ctx, kit) {
   function crouchPose(P) {
     const h = P.human; if (h.userData.crouchPose || !h.userData.model) return; h.userData.crouchPose = true; const old = h.userData.pose;
     h.userData.pose = (model, dt) => { if (old) old(model, dt); const k = P.crouchK || 0; if (k < 0.02) { if (h.userData.low) { model.position.y = 0; h.userData.low = false; } return; } h.userData.low = true; const B = ctx.bonesOf(model); if (!B.LeftUpLeg) return; const sy = Math.sin(h.rotation.y), cy = Math.cos(h.rotation.y), D = (fw, rt, up) => d3.set(sy * fw - cy * rt, up, cy * fw + sy * rt).normalize().clone(), s = P.crouchMove ? Math.sin(P.phase) * 0.45 : 0.12;
-      model.position.y = -0.3 * k; if (B.Spine) ctx.aimBone(B.Spine, D(0.55 * k, 0, 1)); ctx.aimBone(B.LeftUpLeg, D((0.95 + s) * k, -0.12, -1)); ctx.aimBone(B.LeftLeg, D(-0.75 * k, 0, -1)); ctx.aimBone(B.RightUpLeg, D((0.95 - s) * k, 0.12, -1)); ctx.aimBone(B.RightLeg, D(-0.75 * k, 0, -1)); };
+      const bend = (a) => 1 - 1 / Math.hypot(1, a * k); model.position.y = -0.42 * (bend(Math.max(0, 0.95 - Math.abs(s))) + bend(0.75)); // the lower foot stays on the ground
+      if (B.Spine) ctx.aimBone(B.Spine, D(0.55 * k, 0, 1)); ctx.aimBone(B.LeftUpLeg, D((0.95 + s) * k, -0.12, -1)); ctx.aimBone(B.LeftLeg, D(-0.75 * k, 0, -1)); ctx.aimBone(B.RightUpLeg, D((0.95 - s) * k, 0.12, -1)); ctx.aimBone(B.RightLeg, D(-0.75 * k, 0, -1)); };
   }
   function crouch(P, dt, sprint) { if (P.swim || sprint || P.car || !P.onGround) P.crouch = false; P.crouchK = (P.crouchK || 0) + ((P.crouch ? 1 : 0) - (P.crouchK || 0)) * Math.min(1, dt * 9); if (P.crouch) crouchPose(P); }
 
