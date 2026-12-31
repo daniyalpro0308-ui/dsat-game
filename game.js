@@ -2864,7 +2864,7 @@ function updateCamera(dt) {
     }
     camera.fov += ((62 + Math.min(18, sp * 0.35)) - camera.fov) * Math.min(1, dt * 3);
   } else {
-    tx = P.pos.x; ty = P.y + 1.65 - (P.crouchK || 0) * 0.45; tz = P.pos.z; dist = (aimHeld ? 2.8 : 4.6) * distMul;
+    tx = P.pos.x; ty = P.y + (P.seat ? 1.05 : 1.65) - (P.crouchK || 0) * 0.45; tz = P.pos.z; dist = (aimHeld ? 2.8 : P.seat ? 3.2 : 4.6) * distMul;
     if (isTouch && performance.now() - lastMouse > 1500 && (keys.KeyW || keys.KeyA || keys.KeyD)) camYaw += angDiff(camYaw, P.face) * Math.min(1, dt * 1.5);
     camera.fov += ((aimHeld && P.weapon === 'sniper' ? 16 : aimHeld ? 48 : 62) - camera.fov) * Math.min(1, dt * 6);
   }
@@ -2876,7 +2876,10 @@ function updateCamera(dt) {
   let d = dist;
   for (let s = 0.6; s <= dist; s += 0.4) { if (pointBlocked(camTarget.x + cx * s, camTarget.y + cy * s, camTarget.z + cz * s)) { d = Math.max(0.6, s - 0.5); break; } }
   camPos.set(camTarget.x + cx * d, Math.max(groundY(camTarget.x + cx * d, camTarget.z + cz * d) + 0.4, camTarget.y + cy * d), camTarget.z + cz * d);
-  if (curHouse && curHouse.isPlane) { camPos.x = clamp(camPos.x, curHouse.ox - 1.7, curHouse.ox + 1.7); camPos.z = clamp(camPos.z, curHouse.oz - 12.4, curHouse.oz + 12.4); camPos.y = clamp(camPos.y, curHouse.floorY + 0.8, curHouse.floorY + 2.5); }
+  if (curHouse && curHouse.isPlane) { // stay inside the fuselage, whichever way it points
+    const pl = flying, c = Math.cos(pl.yaw), s = Math.sin(pl.yaw), dx = camPos.x - pl.x, dz = camPos.z - pl.z, lx = clamp(dx * c - dz * s, -1.7, 1.7), lz = clamp(dx * s + dz * c, -12.4, 11.9);
+    const [x, z] = planeLocal(pl, lx, lz), fy = curHouse.floorY + Math.sin(pl.pitch || 0) * lz; camPos.set(x, clamp(camPos.y, fy + 0.8, fy + 2.5), z);
+  }
   else if (curHouse) camPos.y = Math.min(camPos.y, 4.0);
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.35; camera.position.y += rand(-1, 1) * shake * 0.35; shake = Math.max(0, shake - dt * 2.5); }
@@ -3132,6 +3135,7 @@ let TRAFFIC_N = 22, PED_N = 32, waterTick = 0;
 function updatePlayerFoot(dt) {
   const h = P.human;
   if (playerDownT > 0) return;
+  if (P.seat) { if (flying) { animateHuman(h, 0, 0, false); return; } P.seat = null; if (h.userData.model) h.userData.model.position.y = 0; }
   if (P.soaring) { if (flyT > 0 && !curHouse && !flying) { updateFly(dt); return; } P.soaring = false; }
   h.rotation.x = 0; h.rotation.z = 0;
   if (flyT > 0 && keys.Space && !curHouse && !flying) { flyHold += dt; if (flyHold > 0.3) { flyHold = 0; takeOff(); return; } } else flyHold = 0;
@@ -4038,7 +4042,7 @@ const heldGuns = new Map();
 function updateHeldGun() {
   for (const k in players) {
     const o = players[k]; const h = o.human; let cur = heldGuns.get(h);
-    const want = o === P && !P.car && !P.ride && !P.heli && playerDownT <= 0 && P.weapon !== 'fist' ? P.weapon : null;
+    const want = o === P && !P.car && !P.ride && !P.heli && !P.seat && playerDownT <= 0 && P.weapon !== 'fist' ? P.weapon : null;
     if (!want) { if (cur) cur.g.visible = false; continue; }
     if (!cur || cur.id !== want) { if (cur) h.remove(cur.g); cur = { id: want, g: gunModel(want) }; h.add(cur.g); heldGuns.set(h, cur); }
     cur.g.visible = true;
@@ -5229,12 +5233,13 @@ function makeAirliner() {
   const floorY = CY - 1.0;
   const floor = new T.Mesh(new T.BoxGeometry(3.9, 0.12, 27), M(0x30353d)); floor.position.set(0, floorY - 0.06, -0.5); g.add(floor);
   const carpet = new T.Mesh(new T.BoxGeometry(0.9, 0.02, 26), M(0x7a1f2b)); carpet.position.set(0, floorY + 0.01, -0.5); g.add(carpet);
-  const seatM = M(0x2b4c7e, { roughness: 0.8 });
+  const seatM = M(0x2b4c7e, { roughness: 0.8 }); const seats = [];
   for (let r = 0; r < 10; r++) for (const sx of [-1.45, -0.95, 0.95, 1.45]) {
     const z = 9 - r * 2.0; const seat = new T.Mesh(new T.BoxGeometry(0.46, 0.45, 0.5), seatM); seat.position.set(sx, floorY + 0.25, z); g.add(seat);
-    const back = new T.Mesh(new T.BoxGeometry(0.46, 0.75, 0.12), seatM); back.position.set(sx, floorY + 0.75, z - 0.25); g.add(back);
+    const back = new T.Mesh(new T.BoxGeometry(0.46, 0.92, 0.12), seatM); back.position.set(sx, floorY + 0.83, z - 0.25); g.add(back);
+    const spot = { x: sx, z: z + 0.02, box: null }; seats.push(spot);
     if ((r * 4 + (sx > 0 ? 2 : 0) + (sx === -0.95 || sx === 1.45 ? 1 : 0)) % 3 === 0) { // passengers
-      const p = new T.Group(); box(p, 0.4, 0.5, 0.26, M(pick(SHIRTS)), 0, 0, 0, false); box(p, 0.22, 0.24, 0.22, M(pick([0xc08559, 0xe2ae8b, 0x8a5a3c, 0xf1c9a5])), 0, 0.38, 0, false); p.position.set(sx, floorY + 0.75, z + 0.02); g.add(p);
+      const p = new T.Group(); box(p, 0.4, 0.5, 0.26, M(pick(SHIRTS)), 0, 0, 0, false); box(p, 0.22, 0.24, 0.22, M(pick([0xc08559, 0xe2ae8b, 0x8a5a3c, 0xf1c9a5])), 0, 0.38, 0, false); p.position.set(sx, floorY + 0.75, z + 0.02); g.add(p); spot.box = p;
     }
   }
   const bins = M(0xe6e9ed);
@@ -5243,7 +5248,7 @@ function makeAirliner() {
   const galley = new T.Mesh(new T.BoxGeometry(3.6, 2.2, 0.8), M(0xbfc6ce, { metalness: 0.5 })); galley.position.set(0, floorY + 1.1, -13.2); g.add(galley);
   const door = new T.Mesh(new T.PlaneGeometry(1.0, 1.9), M(0xc9cfd6)); door.position.set(R + 0.02, floorY + 1, 11.5); door.rotation.y = Math.PI / 2; g.add(door);
   const lamp = new T.PointLight(0xfff1d6, 0, 26, 1.6); lamp.position.set(0, CY + 1.6, 0); g.add(lamp);
-  g.userData = { floorY, lamp };
+  g.userData = { floorY, lamp, seats };
   return g;
 }
 function planeLocal(pl, lx, lz) { const c = Math.cos(pl.yaw), s = Math.sin(pl.yaw); return [pl.x + lx * c + lz * s, pl.z - lx * s + lz * c]; }
@@ -5260,19 +5265,55 @@ function syncCabin(pl) {
   const [cx, cz] = planeLocal(pl, 0, -0.5); CABIN.ox = cx; CABIN.oz = cz; CABIN.floorY = pl.alt + pl.g.userData.floorY;
   CABIN.exit = planeLocal(pl, 1.6, 11.5);
 }
+/* sitting in the cabin: you and the other passengers use the real seats */
+const _sv = new T.Vector3();
+function sitPose(model, yaw, scale) {
+  const B = bonesOf(model); model.position.y = -0.47 / (scale || 1); if (!B.LeftUpLeg) return;
+  const sy = Math.sin(yaw), cy = Math.cos(yaw), D = (fw, rt, up) => new T.Vector3(sy * fw - cy * rt, up, cy * fw + sy * rt).normalize();
+  aimBone(B.LeftUpLeg, D(1, -0.1, -0.05)); aimBone(B.LeftLeg, D(0.12, -0.02, -1)); aimBone(B.RightUpLeg, D(1, 0.1, -0.05)); aimBone(B.RightLeg, D(0.12, 0.02, -1));
+  aimBone(B.LeftArm, D(0.3, -0.25, -0.9)); aimBone(B.LeftForeArm, D(1, 0.1, -0.45)); aimBone(B.RightArm, D(0.3, 0.25, -0.9)); aimBone(B.RightForeArm, D(1, -0.1, -0.45));
+}
+function beltOn(pl) { return pl.state !== 'arrived' && !(pl.state === 'air' && (pl.touch - pl.z) * pl.dirT > 3000); }
+function sitInPlane(pl, seat) {
+  const h = P.human; P.seat = seat; P.crouch = false; P.crouchK = 0; P.vy = 0; P.onGround = true; P.sprinting = false;
+  if (h.userData.model && !h.userData.seatPose) {
+    h.userData.seatPose = true; const old = h.userData.pose, who = P;
+    h.userData.pose = (model, dt) => { if (old) old(model, dt); if (who.seat && flying) sitPose(model, flying.yaw, h.scale.y); };
+  }
+  camYaw = pl.yaw + Math.PI + 0.5 * -Math.sign(seat.x); camPitch = 0.16;
+}
+function standInPlane(pl) {
+  const s = P.seat, h = P.human; if (!s) return; P.seat = null; if (h.userData.model) h.userData.model.position.y = 0;
+  const [x, z] = planeLocal(pl, 0, s.z); P.pos.set(x, 0, z); P.y = CABIN.floorY; P.vy = 0; P.face = pl.yaw; h.rotation.set(0, pl.yaw, 0); camYaw = pl.yaw; camPitch = 0.12;
+}
+function placeSeated(pl) {
+  const s = P.seat, h = P.human; pl.g.updateMatrixWorld(); pl.g.localToWorld(_sv.set(s.x, pl.g.userData.floorY, s.z));
+  P.pos.set(_sv.x, 0, _sv.z); P.y = _sv.y; P.vy = 0; P.face = pl.yaw;
+  if (!h.userData.model) { seatHuman(h); _sv.y -= 0.45; }
+  h.rotation.order = 'YXZ'; h.position.copy(_sv); h.rotation.set(-(pl.pitch || 0), pl.yaw, 0);
+}
+// real people in the seats; one is added per frame so boarding does not stutter
+function seatPassengers(pl) {
+  const s = pl.g.userData.seats.find((q) => q.box && !q.man); if (!s) return;
+  const female = Math.random() < 0.45, h = makeHuman({ skin: pick(SKINS), shirt: pick(SHIRTS), pants: pick(PANTS), hair: pick(HAIRS), shoes: 0x111111, hairStyle: female ? 'long' : 'short', beard: false });
+  h.position.set(s.x, pl.g.userData.floorY - (h.userData.model ? 0 : 0.45), s.z); if (h.userData.model) h.userData.pose = (m) => sitPose(m, pl.yaw, h.scale.y); else seatHuman(h);
+  pl.g.add(h); s.man = h; s.box.visible = false;
+}
+function clearPassengers(pl) { for (const s of pl.g.userData.seats) if (s.man) { pl.g.remove(s.man); s.man = null; s.box.visible = true; } }
 function boardPlane(pl) {
   if (wanted > 0) { toast('Lose the cops before you fly'); return; }
   if (!ticket || ticket.from !== pl.home) { toast('Buy a ticket at the terminal desk first (green marker)'); return; }
   pl.from = AIRPORTS[pl.home]; pl.to = AIRPORTS[ticket.to]; ticket = null; flying = pl; pl.state = 'boarding'; pl.t = 6; pl.atHome = false;
   if (P.car) exitVehicle(true);
   syncCabin(pl); curHouse = CABIN; planeFloor = CABIN; CABIN.name = 'FLIGHT TO ' + regionName(pl.to.id);
-  const [sx, sz] = planeLocal(pl, 0, 8); P.pos.set(sx, 0, sz); P.y = CABIN.floorY; P.vy = 0; P.face = pl.yaw; camYaw = pl.yaw; camPitch = 0.12;
+  sitInPlane(pl, pl.g.userData.seats.find((s) => !s.box && s.x === -0.95 && s.z < 8)); placeSeated(pl);
   pl.g.userData.lamp.intensity = 1.6;
-  banner('WELCOME ABOARD', 'Flight to ' + regionName(pl.to.id) + ' · walk around the cabin while we fly', '#4fb3ff', 3);
+  banner('WELCOME ABOARD', 'Flight to ' + regionName(pl.to.id) + ' · take your seat, you can get up after take-off', '#4fb3ff', 3);
 }
 function leavePlane() {
   const pl = flying; if (!pl) return;
   if (pl.state !== 'arrived') { toast('The door stays locked until we land'); return; }
+  standInPlane(pl); clearPassengers(pl);
   curHouse = null; planeFloor = null; flying = null; pl.g.userData.lamp.intensity = 0;
   const [ex, ez] = planeLocal(pl, 4.5, 11.5); P.pos.set(ex, 0, ez); P.y = 0; P.vy = 0; P.face = pl.yaw + Math.PI / 2; camYaw = P.face;
   pl.returnT = 25;
@@ -5312,27 +5353,42 @@ function updatePlanes(dt) {
         const tgtAlt = rem < 3000 ? 210 * Math.max(0, rem) / 3000 : 210; pl.alt += clamp(tgtAlt - pl.alt, -20 * dt, 11 * dt);
         if (rem < 3000 && !pl.announced) { pl.announced = true; toast('Captain: "We are starting our descent into ' + regionName(pl.to.id) + '."', 4); }
         if (rem <= 0) { pl.state = 'landing'; pl.alt = 0; pl.speed = Math.min(pl.speed, 85); pl.brake = pl.speed * pl.speed / (2 * 380); toast('Touchdown!', 2); shake = 0.4; }
-      } else { pl.speed = Math.max(0, pl.speed - (pl.brake || 6.5) * dt); if (pl.speed <= 0) { pl.state = 'arrived'; banner('WE HAVE LANDED', 'Walk to the door (front, right side) and press E', '#5fdc7a', 3); } }
+      } else { pl.speed = Math.max(0, pl.speed - (pl.brake || 6.5) * dt); if (pl.speed <= 0) { pl.state = 'arrived'; if (flying === pl) { syncCabin(pl); standInPlane(pl); } banner('WE HAVE LANDED', 'Walk to the door (front, right side) and press E', '#5fdc7a', 3); } }
       pl.z += dir * pl.speed * dt; pl.x = RWX; pl.yaw = dir < 0 ? Math.PI : 0;
       const climb = pl.state === 'air' ? (pl.alt < 205 && rem > 3000 ? 0.09 : rem < 3000 ? -0.05 : 0) : 0;
       pl.pitch = (pl.pitch || 0) + (climb - (pl.pitch || 0)) * Math.min(1, dt * 1.5);
     }
     pl.g.position.set(pl.x, pl.alt, pl.z); pl.g.rotation.set(-(pl.pitch || 0), pl.yaw, 0, 'YXZ');
     if (flying === pl) {
-      const ox = CABIN.ox, oz = CABIN.oz; syncCabin(pl); P.pos.x += CABIN.ox - ox; P.pos.z += CABIN.oz - oz;
-      if (P.y < CABIN.floorY) { P.y = CABIN.floorY; P.vy = Math.max(0, P.vy); }
-      if (pl.state === 'roll' || pl.state === 'air' || pl.state === 'landing') { const rem = Math.max(0, (pl.touch - pl.z) * pl.dirT); const prog = clamp(1 - rem / Math.max(1, pl.total), 0, 1); showPromptOnce('✈ ' + regionName(pl.to.id) + ' · ' + Math.round(prog * 100) + '% · ALT ' + Math.round(pl.alt) + ' m · ' + Math.round(pl.speed * 3.6) + ' km/h · snacks at the back (E)'); }
-      else if (pl.state === 'taxi') showPromptOnce('✈ Taxiing to the runway…');
+      const ox = CABIN.ox, oz = CABIN.oz, dyaw = pl.yaw - (CABIN.yaw == null ? pl.yaw : CABIN.yaw); syncCabin(pl); CABIN.yaw = pl.yaw; seatPassengers(pl);
+      if (!P.seat && beltOn(pl)) { toast('Seat belt sign on · you sit down', 2.5); sitInPlane(pl, freeSeat(pl)); }
+      if (P.seat) { camYaw += dyaw; placeSeated(pl); }
+      else {
+        P.pos.x += CABIN.ox - ox; P.pos.z += CABIN.oz - oz;
+        if (P.y < CABIN.floorY) { P.y = CABIN.floorY; P.vy = Math.max(0, P.vy); }
+        const lz = (P.pos.z - pl.z) * Math.cos(pl.yaw); P.human.position.set(P.pos.x, P.y + Math.sin(pl.pitch || 0) * lz, P.pos.z); // keep the feet on the moving floor
+      }
+      if (pl.state === 'roll' || pl.state === 'air' || pl.state === 'landing') { const rem = Math.max(0, (pl.touch - pl.z) * pl.dirT); const prog = clamp(1 - rem / Math.max(1, pl.total), 0, 1); showPromptOnce('✈ ' + regionName(pl.to.id) + ' · ' + Math.round(prog * 100) + '% · ALT ' + Math.round(pl.alt) + ' m · ' + Math.round(pl.speed * 3.6) + ' km/h · ' + (!P.seat ? 'E by a seat: sit · snacks at the back' : beltOn(pl) ? 'seat belt on' : 'E: get up')); }
+      else if (pl.state === 'taxi') showPromptOnce('✈ Taxiing to the runway · seat belt on');
+      else if (pl.state === 'boarding') showPromptOnce('✈ Boarding · seat belt on');
       if (P.weapon !== 'fist' && fireHeld) { fireHeld = false; toast('No weapons on the plane!'); }
     }
   }
 }
 function showPromptOnce(t) { if (!promptText) showPrompt(t); }
+function freeSeat(pl) {
+  let best = null, bd = Infinity;
+  for (const s of pl.g.userData.seats) { if (s.box) continue; const [x, z] = planeLocal(pl, s.x, s.z), d = dist2(x, z, P.pos.x, P.pos.z); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
 function planeInteract() {
   if (!flying) return false;
+  if (P.seat) { if (beltOn(flying)) toast('Seat belt sign is on. You can get up once we are in the air'); else standInPlane(flying); return true; }
   const pl = flying; const [gx, gz] = planeLocal(pl, 0, -12.6);
   if (dist2(P.pos.x, P.pos.z, CABIN.exit[0], CABIN.exit[1]) < 3.2 * 3.2) { leavePlane(); return true; }
   if (dist2(P.pos.x, P.pos.z, gx, gz) < 2.6 * 2.6) { if (P.money >= 10) { addMoney(-10); P.health = Math.min(100, P.health + 25); toast('🥤 Snack and a drink · +25 health · -$10'); } else toast('Not enough cash'); return true; }
+  const s = freeSeat(pl), [qx, qz] = planeLocal(pl, s.x, s.z);
+  if (pl.state !== 'arrived' && dist2(P.pos.x, P.pos.z, qx, qz) < 2.4 * 2.4) { sitInPlane(pl, s); return true; }
   toast('Door: front right · Snacks: back of the cabin'); return true;
 }
 function nearGate() { for (const id in PLANES) { const pl = PLANES[id]; if (pl.state === 'parked' && dist2(P.pos.x, P.pos.z, pl.gateMarker.position.x, pl.gateMarker.position.z) < 4.5 * 4.5) return pl; } return null; }
@@ -6771,6 +6827,6 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();
