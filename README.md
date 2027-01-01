@@ -55,3 +55,6 @@ In a car going faster than about 25 km/h, press `Space` (or brake with `S` above
 
 ## Rain
 Cars throw up water in the rain, much more in a real puddle and at speed. People who get soaked stop and shout, and traffic can soak you too (`splash.js`). Try it: `F`, then `RAINY`.
+
+## 4D effects
+`fourd.js`, like a 4D cinema. The camera leans in bends and shakes with the road, rain and sea spray run down the lens, ice grows at the edges in Frostvale, the wind roars at speed, blasts thump, and the heart beats when you are badly hurt. A phone vibrates and a connected controller rumbles if the browser allows it. Switch: Settings, or the cheat `4D`
