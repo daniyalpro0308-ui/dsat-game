@@ -1514,7 +1514,7 @@ function laneTarget(ai) {
   return [node(ai.i) + rx * LANE, node(ai.j) + rz * LANE];
 }
 function chooseDir(v, prefer) {
-  const ai = v.ai; const opts = [];
+  const ai = v.ai; const opts = []; if (!prefer && roads && v.role === 'traffic' && ai.i === 0 && ai.j === 5 && Math.random() < 0.45 && roads.takeCity(v)) return; // out to the motorway
   for (const [dx, dz] of DIRS) {
     const ni = ai.i + dx, nj = ai.j + dz; if (ni < 0 || nj < 0 || ni > N || nj > N) continue;
     if (dx === -ai.dx && dz === -ai.dz) continue; opts.push([dx, dz]);
@@ -3289,7 +3289,7 @@ function maintainPopulation() {
   if (inRegion2(P.pos.x, P.pos.z)) return; // Verdantia has its own locals, no city traffic
   let traffic = 0; for (const v of vehicles) if (v.role === 'traffic') traffic++;
   const inCity = Math.abs(P.pos.x) < HALF + 120 && Math.abs(P.pos.z) < HALF + 120; for (let k = 0; k < (traffic < TRAFFIC_N - 12 ? 3 : 1) && traffic + k < TRAFFIC_N && inCity; k++) spawnTraffic(started ? (traffic < 20 ? 50 : 80) : 0);
-  for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > 240 * 240) removeVehicle(v);
+  for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > (v.hw ? 96100 : 57600)) removeVehicle(v);
   let walkers = 0; for (const p of peds) if (!p.local && !p.gang && !p.warden) walkers++; // shop staff and gangs do not count as people on the street
   if (walkers < PED_N * (night > 0.7 ? 0.6 : 1)) spawnPed(started); // fewer people late at night
   for (const p of peds.slice()) if (!p.warden && !p.gang && !p.local && dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 300 * 300) removePed(p);
@@ -6321,14 +6321,14 @@ for (const p of peds) if (p.workKind && !p.work) setWork(p, p.workKind);
   // edge lights (one mesh)
   { const g = new T.Group(), lb = new T.MeshBasicMaterial({ color: 0x7fd4ff }); for (let z = z1; z <= z0; z += 30) for (const s of [-1, 1]) box(g, 0.5, 0.35, 0.5, lb, RW2 + s * 23, 0.22, z, false); mergeCarParts(g); scene.add(g); }
   // perimeter fence along the west edge and the south end
-  { const g = new T.Group(), pm = M(0x8c939a, { metalness: 0.6 }), wire = new T.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.5, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false });
+  { const g = new T.Group(), pm = M(0x8c939a, { metalness: 0.6 }), wire = new T.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.5, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false }), mesh = (w) => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.strokeStyle = '#fff'; q.lineWidth = 5; q.beginPath(); q.moveTo(0, 0); q.lineTo(64, 64); q.moveTo(64, 0); q.lineTo(0, 64); q.stroke(); const t = new T.CanvasTexture(c), m = wire.clone(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w * 2.5, 7); t.anisotropy = 4; m.map = t; return m; };
     const fx = WORLD.minX + 4, fz0 = WORLD.minZ + 4;
-    for (let z = fz0; z < 60; z += 6) box(g, 0.12, 3, 0.12, pm, fx, 1.5, z, false);
+    for (let z = fz0; z < 40; z += 6) box(g, 0.12, 3, 0.12, pm, fx, 1.5, z, false);
     for (let x = fx; x < RWX + 140; x += 6) box(g, 0.12, 3, 0.12, pm, x, 1.5, fz0, false);
     mergeCarParts(g); scene.add(g);
-    const w1 = new T.Mesh(new T.PlaneGeometry(60 - fz0, 2.8), wire); w1.rotation.y = Math.PI / 2; w1.position.set(fx, 1.5, (fz0 + 60) / 2); scene.add(w1);
-    const w2 = new T.Mesh(new T.PlaneGeometry(RWX + 140 - fx, 2.8), wire); w2.position.set((fx + RWX + 140) / 2, 1.5, fz0); scene.add(w2);
-    addCollider(fx, (fz0 + 60) / 2, 0.4, 60 - fz0, 3); addCollider((fx + RWX + 140) / 2, fz0, RWX + 140 - fx, 0.4, 3); }
+    const w1 = new T.Mesh(new T.PlaneGeometry(40 - fz0, 2.8), mesh(40 - fz0)); w1.rotation.y = Math.PI / 2; w1.position.set(fx, 1.5, (fz0 + 40) / 2); scene.add(w1);
+    const w2 = new T.Mesh(new T.PlaneGeometry(RWX + 140 - fx, 2.8), mesh(RWX + 140 - fx)); w2.position.set((fx + RWX + 140) / 2, 1.5, fz0); scene.add(w2);
+    addCollider(fx, (fz0 + 40) / 2, 0.4, 40 - fz0, 3); addCollider((fx + RWX + 140) / 2, fz0, RWX + 140 - fx, 0.4, 3); }
   // flood lights over the apron (they glow at night with the street lamps)
   { const g = new T.Group(), pole = M(0x6d757d, { metalness: 0.6 }), head = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d0, emissiveIntensity: 1.2 });
     for (const z of [-60, -130, -200, -270]) { box(g, 0.5, 22, 0.5, pole, RWX + 86 - 24, 11, z); box(g, 3, 0.6, 1.2, head, RWX + 86 - 24, 22.2, z, false); }
@@ -6882,7 +6882,7 @@ window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + 
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 try {
   const big = Object.assign({}, { T, scene, camera, colliders, addCollider, HOUSES, players, vehicles, peds, amenda, pals, makeHuman, animateHuman, setWork, createVehicle, removePed, removeVehicle, spawnPedAt, groundY, enterHouse, toast, banner, blockMin, P: () => P, curHouse: () => curHouse, mission: () => mission, switching: () => !!switching, collide: collideCircle, min: () => gameMin, cityView: cityViewTex, light: (x, y, z) => roomLight.position.set(x, y, z), home: AMENDA_HOME, talkH: () => (talkOpen && talkWith && talkWith.h) || null, setCam: (y, p) => { camYaw = y; camPitch = p; }, raised: (x, z) => { const a = roads && roads.height(x, z); return a != null ? a : homes && homes.height(x, z); } });
-  if (window.DSAT_ROADS && town) { try { roads = window.DSAT_ROADS.install(big, town.kit); } catch (e) { console.warn('roads off', e); } }
+  if (window.DSAT_ROADS && town) { try { roads = window.DSAT_ROADS.install(Object.assign({}, big, { town: (i) => i ? lands && lands.all[['', 'sand', 'frost', 'neon'][i]] : verd }), town.kit); } catch (e) { console.warn('roads off', e); } }
   if (window.DSAT_GHAR && town) { try { homes = window.DSAT_GHAR.install(big, town.kit); } catch (e) { console.warn('homes off', e); } }
   CHEATS.push({ code: 'HIGHWAY', num: '9600', desc: 'Go to highway M1', fn: () => { const q = P.car; if (curHouse || P.heli || P.ride) { toast('Get out first', 2.5); return; } if (q) { q.pos.set(-731, 0, 30); q.heading = camYaw = Math.PI; q.vel.set(0, 0, 0); } else { P.pos.set(-746, 0, 30); P.y = 0; P.face = camYaw = Math.PI; } } });
 } catch (e) { console.warn('roads and homes off', e); }
