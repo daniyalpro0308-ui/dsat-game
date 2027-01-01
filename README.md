@@ -61,3 +61,5 @@ Cars throw up water in the rain, much more in a real puddle and at speed. People
 
 ## Depth and speed
 `depth.js` adds shape to every material: dark wall feet, darker undersides, light edges and haze in the distance. It works with the picture effects off too. `perf.js` skips things too small to see, people and cars behind you, and joins building parts. The automatic tuning checks whether the processor or the graphics chip is slow, and never switches the shadows off unless you choose low graphics
+
+`khirki.js` makes the windows real: a second camera stands at the true place of the window outside, so you see the live street, cars, weather, day and night from the homes, the office and the airport. It draws only while the window is on screen, and less often on slow computers.
