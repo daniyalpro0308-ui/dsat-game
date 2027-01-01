@@ -3353,7 +3353,7 @@ function loop(now) {
   sky.position.copy(camera.position);
   autoTune(now); // before drawing: changing the size clears the screen, which used to flash black
   if (frames % shadowStep === 0) renderer.shadowMap.needsUpdate = true;
-  if (fourd) { fourd.update(dt); fourd.before(); } if (perf) perf.before(); if (khirki && started && khirki.render()) scene.matrixWorldAutoUpdate = false; if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } scene.matrixWorldAutoUpdate = true; if (fourd) fourd.after(); for (const h of HOUSES) for (const m of [h.inMarker, h.marker]) if (m) { const near = (m.position.x - camera.position.x) ** 2 + (m.position.z - camera.position.z) ** 2 < 9; if (near !== !!m.userData.close) { m.userData.close = near; for (const c of m.children) c.visible = !near; } } // you never look out from inside the light if (perf) perf.state.js += (performance.now() - js0 - perf.state.js) * 0.1; frames++;
+  if (fourd) { fourd.update(dt); fourd.before(); } if (perf) perf.before(); if (khirki && started && khirki.render()) scene.matrixWorldAutoUpdate = false; if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } scene.matrixWorldAutoUpdate = true; if (fourd) fourd.after(); for (const h of HOUSES) for (const m of [h.inMarker, h.marker]) if (m && m.isObject3D) { const near = (m.position.x - camera.position.x) ** 2 + (m.position.z - camera.position.z) ** 2 < 9; if (near !== !!m.userData.close) { m.userData.close = near; for (const c of m.children) c.visible = !near; } } if (perf) perf.state.js += (performance.now() - js0 - perf.state.js) * 0.1; frames++;
 }
 
 /* ================= talk to people (Urdu voice chat) ================= */
