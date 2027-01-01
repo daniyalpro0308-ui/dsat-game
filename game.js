@@ -1532,7 +1532,7 @@ function chooseDir(v, prefer) {
 }
 function spawnTraffic(minDist) {
   for (let tries = 0; tries < 30; tries++) {
-    const near = started && tries < 24, ri = Math.round((P.pos.x + HALF) / CELL), rj = Math.round((P.pos.z + HALF) / CELL), i = near ? ri + ((Math.random() * 7) | 0) - 3 : (Math.random() * (N + 1)) | 0, j = near ? rj + ((Math.random() * 7) | 0) - 3 : (Math.random() * (N + 1)) | 0; const [dx, dz] = pick(DIRS); // most of them close to you, so the streets are full
+    const near = started && tries < 24, ri = Math.round((P.pos.x + HALF) / CELL), rj = Math.round((P.pos.z + HALF) / CELL), i = near ? ri + ((Math.random() * 5) | 0) - 2 : (Math.random() * (N + 1)) | 0, j = near ? rj + ((Math.random() * 5) | 0) - 2 : (Math.random() * (N + 1)) | 0; const [dx, dz] = pick(DIRS); // most of them close to you, so the streets are full
     if (i < 0 || j < 0 || i > N || j > N) continue;
     if (i + dx < 0 || i + dx > N || j + dz < 0 || j + dz > N) continue;
     const t = rand(0.25, 0.75); const rx = -dz, rz = dx;
@@ -3151,7 +3151,7 @@ function updateHud(dt, clock) {
 
 /* ================= main update ================= */
 let started = false, paused = false, last = performance.now(), elapsed = 0;
-let TRAFFIC_N = 38, PED_N = 34, waterTick = 0;
+let TRAFFIC_N = 46, PED_N = 34, waterTick = 0;
 function updatePlayerFoot(dt) {
   const h = P.human;
   if (playerDownT > 0) return;
@@ -3288,8 +3288,8 @@ function updatePolice(dt) {
 function maintainPopulation() {
   if (inRegion2(P.pos.x, P.pos.z)) return; // Verdantia has its own locals, no city traffic
   let traffic = 0; for (const v of vehicles) if (v.role === 'traffic') traffic++;
-  const inCity = Math.abs(P.pos.x) < HALF + 120 && Math.abs(P.pos.z) < HALF + 120; for (let k = 0; k < (traffic < TRAFFIC_N - 12 ? 3 : 1) && traffic + k < TRAFFIC_N && inCity; k++) spawnTraffic(started ? (traffic < 14 ? 55 : 85) : 0);
-  for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > 275 * 275) removeVehicle(v);
+  const inCity = Math.abs(P.pos.x) < HALF + 120 && Math.abs(P.pos.z) < HALF + 120; for (let k = 0; k < (traffic < TRAFFIC_N - 12 ? 3 : 1) && traffic + k < TRAFFIC_N && inCity; k++) spawnTraffic(started ? (traffic < 20 ? 50 : 80) : 0);
+  for (const v of vehicles.slice()) if (v.role === 'traffic' && dist2(v.pos.x, v.pos.z, P.pos.x, P.pos.z) > 240 * 240) removeVehicle(v);
   let walkers = 0; for (const p of peds) if (!p.local && !p.gang && !p.warden) walkers++; // shop staff and gangs do not count as people on the street
   if (walkers < PED_N * (night > 0.7 ? 0.6 : 1)) spawnPed(started); // fewer people late at night
   for (const p of peds.slice()) if (!p.warden && !p.gang && !p.local && dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 300 * 300) removePed(p);
