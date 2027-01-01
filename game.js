@@ -600,7 +600,7 @@ var taxi = null; // phone taxi (taxi.js)
 var lands = null; // Sandstone, Frostvale and Neon Bay (lands.js)
 var rail = null; // railway stations and the train between the countries (train.js)
 var drift = null; // sliding, tyre marks, drift points (drift.js)
-var jail = null, bol = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
+var jail = null, bol = null, homes = null, roads = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
 var life = null; // sunset road, forest, islands and street life (life.js)
 let planeFloor = null; // the cabin you are flying in (set while aboard)
 function groundY(x, z) {
@@ -1021,7 +1021,7 @@ function makeHuman(o) {
   const RBD = rbPick(o), kind = RBD ? 'rb' : PEOPLE && !o.soldier ? (o.hairStyle === 'long' || o.dress ? 'fem' : 'male') : 'sol';
   const D = RBD || (kind === 'sol' ? null : PEOPLE[kind]);
   const g = new T.Group();
-  const model = ADD.SkeletonUtils.clone(D ? D.scene : HUMAN.scene); g.add(model);
+  const model = ADD.SkeletonUtils.clone(D ? D.scene : HUMAN.scene); g.add(model); if (RBD) g.userData.rbKey = Object.keys(RBX.ready).find((k) => RBX.ready[k] === RBD);
   if (D) model.scale.setScalar(D.scale); else model.rotation.y = MODEL_YAW;
   const beard = o.beard != null ? o.beard : Math.random() < 0.3, capCol = o.cap || (o.cop ? (o.visor || o.shirt) : (o.hair || 0x15110e));
   const tintGray = (m, mn, hex) => { m.material = personMat(mn + '|' + (hex | 0), () => { const x = m.material.clone(); x.map = D.gray[mn] || x.map; x.color = new T.Color(hex); return x; }); };
@@ -3306,9 +3306,10 @@ function update(dt) {
   if (carGuns(dt)) { /* armed car weapons */ } else if (!switching && $('bigMap').hidden && !buildMode && !talkOpen && !shopOpen) { const w = WEAPONS[P.weapon]; if ((w.auto && fireHeld) || firePressed) fire(); }
   firePressed = false;
   updateProjectiles(dt); updateCheatTimers(dt); updateHouses(dt); updateLights(dt); updateTalk(); updateShops(dt); updateBoost(dt); updateMode(dt); updateHeldGun(); updateWardens(dt); updatePackages(dt); updateSpeedFx(); updateHeliWorld(dt); updatePoliceHeli(dt); updateTanks(dt); updatePlanes(dt); updateGangs(dt); updateSkills(dt); updateTownCops(dt); updateHotels(); updateAnimals(dt); updateWorkplaces(); updateRedLight(dt); updateAirport(dt); updateConceptLOD(); updateAirport2(dt); updateTerminal(dt); updateZones();
+  updatePals(dt);
   // idle characters
-  for (const k in players) { const o = players[k]; if (o !== P && o.ride) { if (!o.ride.alive || !vehicles.includes(o.ride)) endRide(o); else { o.pos.set(o.ride.pos.x, 0, o.ride.pos.z); o.y = o.ride.pos.y + 0.4; } continue; } if (o !== P && !o.car) { animateHuman(o.human, 0, 0); o.human.position.set(o.pos.x, o.y, o.pos.z); } }
-  if (amenda.parent === scene && (!mission || mission.def.title !== 'Date Night') && dist2(amenda.position.x, amenda.position.z, AMENDA_HOME.x, AMENDA_HOME.z) > 4 && dist2(P.pos.x, P.pos.z, amenda.position.x, amenda.position.z) > 150 * 150) amendaOut(AMENDA_HOME.x, AMENDA_HOME.z, Math.PI);
+  for (const k in players) { const o = players[k]; if (o !== P && o.ride) { if (!o.ride.alive || !vehicles.includes(o.ride)) endRide(o); else { o.pos.set(o.ride.pos.x, 0, o.ride.pos.z); o.y = o.ride.pos.y + 0.4; } continue; } if (o !== P && !o.car && !pals.some((a) => a.hero === o)) { animateHuman(o.human, 0, 0); o.human.position.set(o.pos.x, o.y, o.pos.z); } }
+  if (amenda.parent === scene && !pals.some((a) => a.amenda) && (!mission || mission.def.title !== 'Date Night') && dist2(amenda.position.x, amenda.position.z, AMENDA_HOME.x, AMENDA_HOME.z) > 4 && dist2(P.pos.x, P.pos.z, amenda.position.x, amenda.position.z) > 150 * 150) amendaOut(AMENDA_HOME.x, AMENDA_HOME.z, Math.PI);
 
   updateVehicles(dt); updateRides(dt);
   for (let i = peds.length - 1; i >= 0; i--) updatePed(peds[i], dt);
@@ -3346,48 +3347,7 @@ function loop(now) {
 }
 
 /* ================= talk to people (Urdu voice chat) ================= */
-// Each reply: [Urdu script, Roman Urdu, Hindi (Devanagari) for TTS when no Urdu voice is installed]
-const TALK = [
-  { k: ['سلام', 'السلام', 'ہیلو', 'ہائے', 'salam', 'assalam', 'aoa', 'hello', 'hi', 'hey'], r: [
-    ['وعلیکم السلام! کیسے ہو بھائی؟', 'Walaikum assalam! Kaise ho bhai?', 'वालेकुम अस्सलाम! कैसे हो भाई?'],
-    ['سلام! آج موسم بڑا اچھا ہے نا؟', 'Salam! Aaj mausam bara acha hai na?', 'सलाम! आज मौसम बड़ा अच्छा है ना?']] },
-  { k: ['کیسے ہو', 'کیسی ہو', 'کیا حال', 'حال', 'kaise', 'kese', 'kesi', 'kaisi', 'haal', 'hal'], r: [
-    ['میں ٹھیک ہوں، شکریہ۔ تم سناؤ؟', 'Main theek hoon, shukriya. Tum sunao?', 'मैं ठीक हूँ, शुक्रिया। तुम सुनाओ?'],
-    ['الحمدللہ، بس کام چل رہا ہے۔', 'Alhamdulillah, bas kaam chal raha hai.', 'अल्हम्दुलिल्लाह, बस काम चल रहा है।']] },
-  { k: ['نام', 'کون', 'naam', 'nam', 'name', 'kon', 'kaun'], r: [['میرا نام {name} ہے۔ تم سے مل کر خوشی ہوئی۔', 'Mera naam {name} hai. Tum se mil kar khushi hui.', 'मेरा नाम {name} है। तुम से मिल कर ख़ुशी हुई।']] },
-  { k: ['کہاں', 'جگہ', 'شہر', 'kahan', 'kidhar', 'kaha', 'jagah', 'shehar', 'city', 'where'], r: [['یہ لاس ازولیس ہے۔ بڑا شہر ہے، دھیان سے رہنا۔', 'Ye Los Azules hai. Bara shehar hai, dhyan se rehna.', 'ये लॉस अज़ूलेस है। बड़ा शहर है, ध्यान से रहना।']] },
-  { k: ['پولیس', 'police', 'cop', 'polis'], r: [['پولیس سے بچ کے رہنا، آج کل بہت سخت ہیں۔', 'Police se bach ke rehna, aaj kal bohat sakht hain.', 'पुलिस से बच के रहना, आज कल बहुत सख़्त हैं।']] },
-  { k: ['پیسے', 'پیسہ', 'روپے', 'paise', 'paisa', 'pese', 'money', 'cash', 'rupay'], r: [
-    ['پیسے؟ میرے پاس تو خود نہیں ہیں!', 'Paise? Mere paas to khud nahi hain!', 'पैसे? मेरे पास तो ख़ुद नहीं हैं!'],
-    ['پیسے کمانے ہیں تو نقشے پر مشن دیکھو۔', 'Paise kamane hain to naqshe par mission dekho.', 'पैसे कमाने हैं तो नक़्शे पर मिशन देखो।']] },
-  { k: ['گاڑی', 'شوروم', 'gari', 'gaari', 'gaadi', 'gadi', 'car', 'bike', 'showroom'], r: [['اچھی گاڑی چاہیے؟ شوروم جاؤ، نقشے پر نیلا نشان ہے۔', 'Achi gaari chahiye? Showroom jao, naqshe par neela nishan hai.', 'अच्छी गाड़ी चाहिए? शोरूम जाओ, नक़्शे पर नीला निशान है।']] },
-  { k: ['مدد', 'مشن', 'کام', 'help', 'madad', 'mission', 'kaam'], r: [['مدد چاہیے؟ نقشے پر رنگین نشان والی جگہ جاؤ، وہاں مشن ملے گا۔', 'Madad chahiye? Naqshe par rangeen nishan wali jagah jao, wahan mission milega.', 'मदद चाहिए? नक़्शे पर रंगीन निशान वाली जगह जाओ, वहाँ मिशन मिलेगा।']] },
-  { k: ['شکریہ', 'مہربانی', 'shukriya', 'shukria', 'thanks', 'thank', 'meharbani'], r: [['کوئی بات نہیں، خوش رہو!', 'Koi baat nahi, khush raho!', 'कोई बात नहीं, ख़ुश रहो!']] },
-  { k: ['خدا حافظ', 'اللہ حافظ', 'khuda hafiz', 'allah hafiz', 'bye', 'alvida'], bye: true, r: [['اللہ حافظ! اپنا خیال رکھنا۔', 'Allah Hafiz! Apna khayal rakhna.', 'अल्लाह हाफ़िज़! अपना ख़याल रखना।']] },
-  { k: ['لطیفہ', 'مذاق', 'latifa', 'lateefa', 'joke', 'mazaq', 'mazak', 'hasao'], r: [
-    ['ایک آدمی نے کہا میری گاڑی بہت تیز ہے۔ میں نے پوچھا کتنی؟ بولا اتنی کہ پولیس بھی پیچھے رہ گئی، اور میں بھی!', 'Aik aadmi ne kaha meri gaari bohat tez hai. Maine poocha kitni? Bola itni ke police bhi peeche reh gayi, aur main bhi!', 'एक आदमी ने कहा मेरी गाड़ी बहुत तेज़ है। मैंने पूछा कितनी? बोला इतनी कि पुलिस भी पीछे रह गई, और मैं भी!'],
-    ['ٹیچر نے پوچھا سب سے تیز چیز کیا ہے؟ بچہ بولا، چھٹی کی گھنٹی بجتے ہی میں!', 'Teacher ne poocha sab se tez cheez kya hai? Bacha bola, chutti ki ghanti bajte hi main!', 'टीचर ने पूछा सबसे तेज़ चीज़ क्या है? बच्चा बोला, छुट्टी की घंटी बजते ही मैं!']] },
-  { k: ['وقت', 'ٹائم', 'بجے', 'waqt', 'time', 'baje'], r: [['ابھی {clock} بجے ہیں۔', 'Abhi {clock} baje hain.', 'अभी {clock} बजे हैं।']] },
-  { k: ['کھانا', 'بھوک', 'چائے', 'khana', 'bhook', 'bhuk', 'food', 'biryani', 'chai'], r: [['مجھے بھی بھوک لگی ہے۔ چلو چائے پیتے ہیں!', 'Mujhe bhi bhook lagi hai. Chalo chai peete hain!', 'मुझे भी भूख लगी है। चलो चाय पीते हैं!']] },
-  { k: ['پاگل', 'الو', 'گدھا', 'بیوقوف', 'pagal', 'ullu', 'gadha', 'bewakoof', 'stupid', 'idiot'], angry: true, r: [['تمیز سے بات کرو! میں جا رہا ہوں۔', 'Tameez se baat karo! Main ja raha hoon.', 'तमीज़ से बात करो! मैं जा रहा हूँ।']] },
-  { k: ['دوست', 'یار', 'dost', 'yaar', 'yar', 'friend'], r: [['ہاں ہاں، ہم دوست ہیں۔ کبھی مشکل ہو تو بتانا۔', 'Haan haan, hum dost hain. Kabhi mushkil ho to batana.', 'हाँ हाँ, हम दोस्त हैं। कभी मुश्किल हो तो बताना।']] },
-  { k: ['امینڈا', 'amenda', 'amanda'], r: [['امینڈا؟ وہ تو یارویش کی بیوی ہے، ولا میں رہتی ہے۔', 'Amenda? Woh to Yarwish ki biwi hai, villa mein rehti hai.', 'अमेंडा? वो तो यारविश की बीवी है, विला में रहती है।']] },
-  { k: ['یارویش', 'yarwish', 'yarvish'], r: [['یارویش اچھا آدمی ہے، بس گھر کم آتا ہے۔', 'Yarwish acha aadmi hai, bas ghar kam aata hai.', 'यारविश अच्छा आदमी है, बस घर कम आता है।']] },
-  { k: ['دانیال', 'daniyal', 'danial'], r: [['دانیال؟ شہر کا سب سے تیز ڈرائیور!', 'Daniyal? Shehar ka sab se tez driver!', 'दानियाल? शहर का सबसे तेज़ ड्राइवर!']] },
-  { k: ['جارویس', 'jarvis', 'jarwis'], r: [['جارویس کا دماغ کمپیوٹر کی طرح چلتا ہے۔', 'Jarvis ka dimagh computer ki tarah chalta hai.', 'जार्विस का दिमाग़ कंप्यूटर की तरह चलता है।']] },
-  { k: ['ہاں', 'جی', 'ٹھیک', 'اچھا', 'haan', 'han', 'ji', 'theek', 'thik', 'acha', 'ok', 'okay'], r: [['اچھا جی! اور سناؤ؟', 'Acha ji! Aur sunao?', 'अच्छा जी! और सुनाओ?']] },
-];
-const TALK_DEFAULT = [
-  ['معاف کرنا، سمجھ نہیں آیا۔ دوبارہ بولو؟', 'Maaf karna, samajh nahi aaya. Dobara bolo?', 'माफ़ करना, समझ नहीं आया। दोबारा बोलो?'],
-  ['اچھا؟ دلچسپ بات ہے!', 'Acha? Dilchasp baat hai!', 'अच्छा? दिलचस्प बात है!'],
-  ['ہمم... میں اس بارے میں زیادہ نہیں جانتا۔', 'Hmm... main is baare mein zyada nahi janta.', 'हम्म... मैं इस बारे में ज़्यादा नहीं जानता।'],
-];
-const PERSONA_HI = {
-  amenda: ['ارے تم آ گئے! کھانا کھایا؟ یارویش کو گھر جلدی آنے کا کہنا۔', 'Arey tum aa gaye! Khana khaya? Yarwish ko ghar jaldi aane ka kehna.', 'अरे तुम आ गए! खाना खाया? यारविश को घर जल्दी आने का कहना।'],
-  daniyal: ['کیا بات ہے! ریس لگانی ہے؟', 'Kya baat hai! Race lagani hai?', 'क्या बात है! रेस लगानी है?'],
-  jarvis: ['بولو، میرے پاس نیا پلان ہے۔', 'Bolo, mere paas naya plan hai.', 'बोलो, मेरे पास नया प्लान है।'],
-  yarwish: ['سلام! امینڈا ناراض ہے، کوئی مشورہ دو۔', 'Salam! Amenda naraz hai, koi mashwara do.', 'सलाम! अमेंडा नाराज़ है, कोई मशवरा दो।'],
-};
+// what people say is in baat.js (topics, memory, directions); this part is the window, the microphone and the phone line
 const PED_NAMES = ['Ahmed', 'Bilal', 'Sana', 'Ayesha', 'Usman', 'Hamza', 'Zara', 'Fatima', 'Ali', 'Hina', 'Kamran', 'Nida', 'Faisal', 'Maria', 'Imran', 'Saad'];
 const FEMALE_NAMES = /^(Sana|Ayesha|Zara|Fatima|Hina|Nida|Maria|Amenda)$/;
 const NAMES_UR = { Ahmed: 'احمد', Bilal: 'بلال', Sana: 'ثنا', Ayesha: 'عائشہ', Usman: 'عثمان', Hamza: 'حمزہ', Zara: 'زارا', Fatima: 'فاطمہ', Ali: 'علی', Hina: 'حنا', Kamran: 'کامران', Nida: 'ندا', Faisal: 'فیصل', Maria: 'ماریہ', Imran: 'عمران', Saad: 'سعد', Amenda: 'امینڈا', Daniyal: 'دانیال', Jarvis: 'جارویس', Yarwish: 'یارویش' };
@@ -3433,22 +3393,52 @@ function talkLog(who, ur, roman, cls) {
   if (roman) { const r = document.createElement('small'); r.textContent = roman; row.append(r); }
   const log = $('talkLog'); log.append(row); log.scrollTop = log.scrollHeight;
 }
-function fill(line, name) {
-  const c = $('clock').textContent;
-  return [line[0].replace('{name}', NAMES_UR[name] || name).replace('{clock}', c), line[1].replace('{name}', name).replace('{clock}', c), line[2].replace('{name}', NAMES_HI[name] || name).replace('{clock}', c)];
-}
+let baat = null, lastBaat = null; const pals = [], CONTACTS = []; try { CONTACTS.push(...(JSON.parse(localStorage.getItem('dsatcity_contacts') || '[]') || []).slice(0, 12)); } catch (e) { /* ignore */ }
+const whoIs = (w) => ({ name: w.name, hi: NAMES_HI[w.name], kind: w.kind, call: !!w.call, female: FEMALE_NAMES.test(w.name) || !!(w.p && w.p.female), persona: w.persona || (w.p && (w.p.persona || (w.p.warden || /officer|guard/i.test(w.p.name || '') ? 'cop' : /inmate/i.test(w.p.name || '') ? 'inmate' : null))) || null });
+const baatLine = (l) => ['', l[0], l[1]];
 function npcReply(text) {
-  const who = talkWith; if (!who) return;
-  const t = ' ' + text.toLowerCase().replace(/[.,!?؟،۔'"]/g, ' ').replace(/\s+/g, ' ') + ' ';
-  let hit = null;
-  for (const it of TALK) if (it.k.some((w) => /[a-z]/.test(w) ? t.includes(' ' + w + ' ') || (w.length > 4 && t.includes(w)) : t.includes(w))) { hit = it; break; }
-  const line = fill(hit ? pick(hit.r) : pick(TALK_DEFAULT), who.name);
+  const who = talkWith; if (!who || !baat) return;
+  const r = baat.reply(whoIs(who), text); lastBaat = r;
   setTimeout(() => {
     if (talkWith !== who) return;
-    talkLog(who.name, line[0], line[1], 'npc'); speakLine(line);
-    if (hit && hit.angry && who.kind === 'ped') { setTimeout(() => { closeTalk(); who.p.state = 'flee'; who.p.timer = 5; who.p.from = { x: P.pos.x, z: P.pos.z }; }, 1800); }
-    else if (hit && hit.bye) setTimeout(closeTalk, 2200);
+    const say2 = talkAct(r, who) || r.line; talkLog(who.name, '', say2[0], 'npc'); speakLine(baatLine(say2));
+    if (r.angry && who.kind === 'ped' && !who.call && !who.p.local) { setTimeout(() => { if (talkWith !== who) return; closeTalk(); who.p.state = 'flee'; who.p.timer = 5; who.p.from = { x: P.pos.x, z: P.pos.z }; }, 1800); }
+    else if (r.bye || r.act === 'follow') setTimeout(() => { if (talkWith === who) closeTalk(); }, 2200);
   }, 450);
+}
+// things an answer can do: show the way, save a number, come to you, walk with you
+function talkAct(r, who) {
+  if (r.act === 'gps') { gpsWaypoint = { x: r.at[0], z: r.at[1] }; setMarker(wpMarker, r.at[0], r.at[1], 0.6); gpsCache = null; }
+  else if (r.act === 'number') { if (!CONTACTS.some((c) => c.name === who.name) && !players[who.kind] && who.kind !== 'amenda' && !players[who.persona]) { CONTACTS.unshift({ name: who.name, female: FEMALE_NAMES.test(who.name), rb: who.p && who.p.h.userData.rbKey || null }); CONTACTS.length = Math.min(12, CONTACTS.length); try { localStorage.setItem('dsatcity_contacts', JSON.stringify(CONTACTS)); } catch (e) { /* ignore */ } } }
+  else if (r.act === 'follow' && !who.call) { if (jail && jail.on || who.p && who.p.local) return ['Main yahan se hil nahi sakta, duty aur saza dono ka sawal hai. Par baat kar lo!', 'मैं यहाँ से हिल नहीं सकता, ड्यूटी का सवाल है। पर बात कर लो!']; palAdd(who, 'follow'); }
+  else if (r.act === 'stay') palDrop(who.name);
+  else if (r.act === 'come') {
+    if (!who.call) return ['Main to yahin hoon, tumhare saamne! Saath chalna ho to "mere saath chalo" bolo.', 'मैं तो यहीं हूँ, तुम्हारे सामने! साथ चलना हो तो "मेरे साथ चलो" बोलो।'];
+    if (jail && jail.on) { const s = jail.invite(who.kind === 'ped' ? 'f:' + (who.rb || '') + ':' + (who.female ? 1 : 0) : who.kind, who.name); return [s, s]; }
+    if (players[who.kind] && !curHouse) { const o = players[who.kind]; if (o.car && o.car === P.car) return ['Main to tumhari hi gaari mein baitha hoon!', 'मैं तो तुम्हारी ही गाड़ी में बैठा हूँ!']; palDrop(who.name); return callCharacter(who.kind) ? null : ['Abhi raasta band hai, thori der baad call karo.', 'अभी रास्ता बंद है, थोड़ी देर बाद कॉल करो।']; }
+    palAdd(who, 'come');
+  }
+  return null;
+}
+function palAdd(who, mode) { // somebody who comes to you, or walks with you
+  palDrop(who.name); const o = players[who.kind], a = { name: who.name, kind: who.kind, mode, t: 0, phase: 0 }, back = curHouse ? null : { x: P.pos.x - Math.sin(P.face) * 16, z: P.pos.z - Math.cos(P.face) * 16 }; if (back) collideCircle(back, 0.5); const from = curHouse ? { x: curHouse.exit[0], z: curHouse.exit[1] } : back;
+  if (o) { if (o.car) { const v = o.car; v.group.remove(o.human); scene.add(o.human); o.human.rotation.set(0, 0, 0); if (o.human.userData.model) o.human.userData.model.visible = true; o.car = null; v.role = 'parked'; v.coming = v.arrived = false; v.driverMesh.visible = false; } a.h = o.human; a.pos = o.pos; a.hero = o; }
+  else if (who.kind === 'amenda') { if (amenda.parent !== scene) amendaOut(from.x, from.z, 0); a.h = amenda; a.pos = amenda.position; a.amenda = true; }
+  else if (who.p && !who.call) { a.p = who.p; a.h = who.p.h; a.pos = who.p.pos; }
+  else { const p = spawnPedAt(from.x, from.z); scene.remove(p.h); p.h = makeHuman({ rb: who.rb || (who.female ? 'f04' : 'm01'), skin: 0xc08559, shirt: 0x2e86de, pants: 0x22262b, hair: 0x15110e, shoes: 0x111111, hairStyle: who.female ? 'long' : 'short' }); p.h.traverse((m) => (m.userData.entity = p)); scene.add(p.h); p.female = who.female; p.name = who.name; a.p = p; a.h = p.h; a.pos = p.pos; }
+  if (a.p) { a.p.local = true; a.p.state = 'post'; a.p.pal = true; } if (mode === 'come') a.pos.set(from.x, 0, from.z); pals.push(a); return a;
+}
+function palDrop(name) { const i = pals.findIndex((a) => a.name === name); if (i < 0) return; const a = pals[i]; pals.splice(i, 1); if (a.p) { a.p.local = a.p.pal = false; if (peds.includes(a.p)) { if (curHouse) removePed(a.p); else { a.p.state = 'return'; a.p.timer = 0; } } } a.h.visible = true; }
+function updatePals(dt) {
+  for (const a of pals.slice()) {
+    if (a.p && (!peds.includes(a.p) || a.p.state === 'down' || a.p.state === 'flee')) { a.p.local = false; pals.splice(pals.indexOf(a), 1); continue; } if (a.hero && (a.hero === P || a.hero.car || a.hero.ride) || a.amenda && amenda.parent !== scene || mission && !a.p) { palDrop(a.name); continue; }
+    if (a.p && a.p.state !== 'talk') a.p.state = 'post'; const q = P.car ? P.car.pos : P.pos; if (P.car || P.heli || P.ride || P.seat) { a.h.visible = false; a.pos.set(q.x, 0, q.z); a.hid = true; continue; } // they sit in the back
+    if (a.hid) { a.hid = false; a.h.visible = true; a.pos.set(P.pos.x - Math.cos(P.face) * 1.8, 0, P.pos.z + Math.sin(P.face) * 1.8); collideCircle(a.pos, 0.35); }
+    let dx = P.pos.x - a.pos.x, dz = P.pos.z - a.pos.z, d = Math.hypot(dx, dz); if (d > 45) { const c = curHouse ? { x: curHouse.exit[0], z: curHouse.exit[1] } : { x: P.pos.x - Math.sin(P.face) * 10, z: P.pos.z - Math.cos(P.face) * 10 }; collideCircle(c, 0.5); a.pos.set(c.x, 0, c.z); dx = P.pos.x - c.x; dz = P.pos.z - c.z; d = Math.hypot(dx, dz); }
+    const go = a.moving ? d > 1.9 : d > 3; a.moving = go; const sp = go ? (d > 7 ? 6.2 : d > 4 ? 3.4 : 1.7) : 0; if (go) { a.pos.x += dx / d * sp * dt; a.pos.z += dz / d * sp * dt; if (!curHouse || d > 5) collideCircle(a.pos, 0.35); a.phase += dt * (sp > 3 ? 11 : 7); a.h.rotation.y = Math.atan2(dx, dz); }
+    const y = curHouse ? 0 : groundY(a.pos.x, a.pos.z); a.pos.y = y; if (a.hero) a.hero.y = y; a.h.position.set(a.pos.x, y, a.pos.z); if (!(talkOpen && talkWith.h === a.h)) animateHuman(a.h, a.phase, sp > 3 ? 1 : sp ? 0.5 : 0);
+    if (a.mode === 'come' && !go) { a.mode = 'here'; a.t = 90; toast(a.name + ' aa gaya milne · T = baat karo', 3); } if (a.mode === 'here' && (a.t -= dt) <= 0) { toast(a.name + ': "Achha, main chalta hoon. Khuda hafiz!"', 3); palDrop(a.name); }
+  }
 }
 function talkSend(text) {
   text = (text || '').trim(); if (!text || !talkWith) return;
@@ -3456,21 +3446,25 @@ function talkSend(text) {
   talkLog(cap(P.def.name), urdu ? text : '', urdu ? '' : text, 'me');
   npcReply(text);
 }
+function renderQuick(t) { // ready-made lines for people who do not want to type
+  const el = $('talkQuick'); el.innerHTML = ''; const L = t.call ? [jail && jail.on ? 'Jail milne aao' : 'Mere paas aao', 'Kya kar rahe ho?', 'Kahan rehte ho?', 'Koi khabar sunao', 'Khuda hafiz'] : ['Kya haal hai?', 'Kya kaam karte ho?', 'Mere saath chalo', 'Apna number do', 'Hospital kahan hai?', 'Koi joke sunao', 'Khuda hafiz'];
+  for (const s of L) { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.addEventListener('click', () => talkSend(s)); el.append(b); }
+}
 function openTalk(target) {
   talkWith = target; talkOpen = true;
   for (const k in keys) keys[k] = false;
   if (target.kind === 'ped') { target.p.state = 'talk'; }
-  $('talkName').textContent = target.name; $('talkLog').innerHTML = ''; $('talkHint').textContent = 'Press 🎤 MIC and speak in Urdu — or type below and press Enter.'; $('talkPanel').hidden = false;
+  $('talkName').textContent = (target.call ? '📞 ' : '') + target.name; $('talkClose').textContent = target.call ? 'END CALL' : '✕'; $('talkLog').innerHTML = ''; renderQuick(target); $('talkHint').textContent = 'Press 🎤 MIC and speak in Urdu — or type below and press Enter.'; $('talkPanel').hidden = false;
   updateTalkButtons();
   if (document.pointerLockElement) document.exitPointerLock();
-  const hi = PERSONA_HI[target.kind] || fill(pick(TALK[0].r), target.name);
-  setTimeout(() => { if (talkWith === target) { talkLog(target.name, hi[0], hi[1], 'npc'); speakLine(hi); } }, 250);
+  const hi = baat ? baat.hello(whoIs(target)) : ['Salam!', 'सलाम!'];
+  setTimeout(() => { if (talkWith === target) { talkLog(target.name, '', hi[0], 'npc'); speakLine(baatLine(hi)); } }, 250);
   setTimeout(() => $('talkInput').focus(), 50);
 }
 function closeTalk() {
   if (!talkOpen) return;
   stopListening();
-  if (talkWith && talkWith.kind === 'ped' && talkWith.p.state === 'talk') { talkWith.p.state = 'return'; talkWith.p.timer = 0; }
+  if (talkWith && talkWith.kind === 'ped' && talkWith.p.state === 'talk') { talkWith.p.state = talkWith.p.local ? 'post' : 'return'; talkWith.p.timer = 0; }
   talkOpen = false; talkWith = null; $('talkPanel').hidden = true;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   last = performance.now();
@@ -3513,7 +3507,7 @@ $('talkInput').addEventListener('keydown', (e) => {
 });
 function updateTalk() {
   if (talkOpen) {
-    if (!talkWith) return;
+    if (!talkWith) return; if (talkWith.call) { if (playerDownT > 0 || switching) closeTalk(); return; }
     const tp = talkWith.pos, ang = Math.atan2(P.pos.x - tp.x, P.pos.z - tp.z);
     if (talkWith.kind === 'ped') { const p = talkWith.p; p.h.rotation.y = ang; animateHuman(p.h, 0, 0); if (p.state !== 'talk') { closeTalk(); return; } }
     else if (talkWith.h) talkWith.h.rotation.y = ang;
@@ -4904,15 +4898,15 @@ function renderPhone() {
   const head = document.createElement('div'); head.className = 'ph-sec'; head.textContent = 'CONTACTS — tap to call'; el.append(head);
   const grid = document.createElement('div'); grid.className = 'ph-contacts'; el.append(grid);
   const people = Object.keys(players).filter((k) => players[k] !== P).map((k) => ({ key: k, name: cap(players[k].def.name), letter: players[k].def.letter, color: players[k].def.color }));
-  people.push({ key: 'amenda', name: 'Amenda', letter: 'A', color: '#ff6fae' });
+  people.push({ key: 'amenda', name: 'Amenda', letter: 'A', color: '#ff6fae' }); for (const c of CONTACTS) people.push({ key: 'ped', name: c.name, letter: c.name[0], color: c.female ? '#b06fff' : '#4fb37f', rb: c.rb, female: c.female });
   for (const c of people) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ph-contact';
     const av = document.createElement('span'); av.className = 'ph-av'; av.textContent = c.letter; av.style.background = c.color;
     const nm = document.createElement('b'); nm.textContent = c.name; b.append(av, nm);
     b.addEventListener('click', () => phoneCall(c)); grid.append(b);
   }
-  const head2 = document.createElement('div'); head2.className = 'ph-sec'; head2.textContent = 'SERVICES'; el.append(head2);
-  for (const a of PHONE_APPS) {
+  const head2 = document.createElement('div'); head2.className = 'ph-sec'; head2.textContent = jail && jail.on ? 'Jail mein sirf call ho sakti hai. Dost ko bulao: wo milne aayega' : 'SERVICES'; el.append(head2);
+  if (!(jail && jail.on)) for (const a of PHONE_APPS) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'phone-app';
     const t = document.createElement('b'); t.textContent = a.name; const d = document.createElement('span'); d.textContent = a.desc; b.append(t, d);
     b.addEventListener('click', () => { if (a.cost && P.money < a.cost) { toast('Not enough cash'); return; } const r = a.fn(); if (r === 'keep') return; if (r !== false && a.cost) addMoney(-a.cost); closePhone(); });
@@ -4925,17 +4919,14 @@ function phoneCall(c) {
   const scr = document.createElement('div'); scr.className = 'ph-calling';
   const av = document.createElement('span'); av.className = 'ph-av big'; av.textContent = c.letter; av.style.background = c.color;
   const nm = document.createElement('b'); nm.textContent = c.name.toUpperCase();
-  const st = document.createElement('span'); st.className = 'ph-status'; st.textContent = 'Calling…';
+  const st = document.createElement('span'); st.className = 'ph-status'; st.textContent = 'Ghanti ja rahi hai…';
   const end = document.createElement('button'); end.type = 'button'; end.className = 'ph-end'; end.textContent = 'END CALL';
   end.addEventListener('click', () => { clearTimeout(callTimer); closePhone(); });
   scr.append(av, nm, st, end); el.append(scr);
   const ring = () => { tone(440, 0.35, 0.18); setTimeout(() => tone(480, 0.35, 0.18), 400); };
   ring(); callTimer = setTimeout(() => {
     ring(); callTimer = setTimeout(() => {
-      if (c.key === 'amenda') { st.textContent = 'Amenda: "I am at home. Come and see me!"'; gpsWaypoint = { x: AMENDA_HOME.x, z: AMENDA_HOME.z }; setMarker(wpMarker, AMENDA_HOME.x, AMENDA_HOME.z, 0.6); gpsCache = null; }
-      else { const ok = callCharacter(c.key); st.textContent = ok ? CALL_LINES[c.key] : 'No answer right now'; }
-      tone(660, 0.1, 0.15);
-      callTimer = setTimeout(closePhone, 1600);
+      tone(660, 0.1, 0.15); st.textContent = 'Connected'; closePhone(); openTalk({ kind: c.key, name: c.name, call: true, pos: P.pos, rb: c.rb, female: c.female });
     }, 900);
   }, 900);
 }
@@ -6815,7 +6806,7 @@ try {
       CHEATS.push({ code: 'SUNSET', num: '9600', desc: 'Sunset Road: petrol pump, fire station, restaurant, club, clothes', fn: hop(320, -141, Math.PI / 2) }, { code: 'FOREST', num: '9700', desc: 'Forest camp behind Sunset Road', fn: hop(410, -236, Math.PI) }, { code: 'ISLAND', num: '9800', desc: 'Palm Island in the south sea', fn: hop(-180, 612, 0) });
     } catch (e) { console.warn('life off', e); }
     if (window.DSAT_JAIL && prison) try {
-      jail = window.DSAT_JAIL.install(Object.assign({}, tctx, { enterHouse, leaveRoom() { curHouse = null; roomLight.intensity = 0; }, clearWanted() { if (wanted || heat) clearWanted(); }, wanted: () => wanted, collide: collideCircle, cuff: () => playerDown('CUFFED'), train() { SK.stamina = Math.min(100, SK.stamina + 2); }, panel: (s) => openShop(s), closePanel: () => closeShop(), removeVehicle, heroLook: (k) => (k === 'amenda' ? { rb: 'f05', tint: 0.6, skin: 0xe2ae8b, shirt: 0xb0124f, pants: 0xb0124f, hair: 0x3a1f10, hairStyle: 'long', dress: true } : Object.assign({ hero: true }, CHARS[k].look)), addHeat, addMoney, toast, banner, showPrompt, keys, get bol() { return bol; }, setCam: (y, p) => { camYaw = y; camPitch = p; } }), town.kit, prison);
+      jail = window.DSAT_JAIL.install(Object.assign({}, tctx, { enterHouse, leaveRoom() { curHouse = null; roomLight.intensity = 0; }, clearWanted() { if (wanted || heat) clearWanted(); }, wanted: () => wanted, collide: collideCircle, cuff: () => playerDown('CUFFED'), train() { SK.stamina = Math.min(100, SK.stamina + 2); }, panel: (s) => openShop(s), closePanel: () => closeShop(), removeVehicle, heroLook: (k) => (/^f:/.test(k) ? { rb: k.split(':')[1] || (k.split(':')[2] === '1' ? 'f04' : 'm01'), skin: 0xc08559, shirt: 0x2e86de, pants: 0x22262b, hair: 0x15110e, shoes: 0x111111, hairStyle: k.split(':')[2] === '1' ? 'long' : 'short' } : k === 'amenda' ? { rb: 'f05', tint: 0.6, skin: 0xe2ae8b, shirt: 0xb0124f, pants: 0xb0124f, hair: 0x3a1f10, hairStyle: 'long', dress: true } : Object.assign({ hero: true }, CHARS[k].look)), addHeat, addMoney, toast, banner, showPrompt, keys, get bol() { return bol; }, setCam: (y, p) => { camYaw = y; camPitch = p; } }), town.kit, prison);
       STATION_OFFICERS.length = 0; // jail.js puts its own officers behind the desks
       CHEATS.push({ code: 'JAIL', num: '9900', desc: 'Get locked up in the state prison (bail, wait or pick the lock)', fn: () => { if (curHouse || P.car || P.heli || P.ride || mission) { toast('Get out first', 2.5); return; } jail.lock(); } });
     } catch (e) { console.warn('jail off', e); }
@@ -6862,7 +6853,7 @@ if (window.DSAT_TRAIN && town) try {
     unman(p) { if (peds.includes(p)) removePed(p); } }, town.kit);
 } catch (e) { console.warn('train off', e); }
 if (window.DSAT_TAXI) try {
-  const cityPlaces = () => [['✈ Airport', -455, AIRPORTS.city.desk.z], ['🚆 Railway station', -421, AIRPORTS.city.desk.z - 14], ['🏥 Hospital', blockMin(1) + 30, blockMin(1) - 4], ['👮 Police station', blockMin(6) + 30, blockMin(2) - 4], ['🏙 DSAT Tower', blockMin(4) + 30, blockMin(3) - 4], ['🌳 Central Park', blockMin(2) + 30, blockMin(3) - 4], ["🏡 Yarwish ka ghar", blockMin(0) + 30, blockMin(7) - 4], ['🔧 Jarvis ka garage', blockMin(7) + 30, blockMin(4) - 4], ['🎡 Vesper Pier', PIER.x, SHORE - 26], ['🌇 Sunset Road', 320, -145], ['🌸 Sakura Town', town ? town.spawn[0] : 528, town ? town.spawn[1] : 296], ['🎨 Coral Plaza', -430, 221], ['⛓ State Prison', prison ? prison.release[0] : 300, prison ? prison.release[1] : 5]];
+  const cityPlaces = () => [['✈ Airport', -455, AIRPORTS.city.desk.z], ['🚆 Railway station', -421, AIRPORTS.city.desk.z - 14], ['🏥 Hospital', blockMin(1) + 30, blockMin(1) - 4], ['👮 Police station', blockMin(6) + 30, blockMin(2) - 4], ['🏙 DSAT Tower', blockMin(4) + 30, blockMin(3) - 4], ['🌳 Central Park', blockMin(2) + 30, blockMin(3) - 4], ["🏡 Yarwish ka ghar", blockMin(0) + 30, blockMin(7) - 4], ['🔧 Jarvis ka garage', blockMin(7) + 30, blockMin(4) - 4], ['🎡 Vesper Pier', PIER.x, SHORE - 26], ['🌇 Sunset Road', 320, -145], ['🌸 Sakura Town', town ? town.spawn[0] : 528, town ? town.spawn[1] : 296], ['🎨 Coral Plaza', -430, 221], ['⛓ State Prison', 297, 66]];
   const awayPlaces = (r) => { const zc = (r.z0 + r.z1) / 2, ap = AIRPORTS[r.id], l = [['✈ Airport', -455, ap ? ap.desk.z : zc], ['🚆 Railway station', -421, (ap ? ap.desk.z : zc) - 14]]; if (r.id === 'ver') l.push(['🧺 Bazaar', -272, -4598], ['⛪ Cathedral', -204, -4598], ['🏨 Resort', -136, -4666], ['🏥 Clinic', -340, -4598], ['🏖 Beach', 230, -4640], ['🌊 Lighthouse', 230, -4790]); else { const c = r.clinic && r.clinic(); l.push(['🏘 Bazaar', -272, zc - 48], ['🛣 Sheher ka doosra kona', -170, zc - 48]); if (c) l.push(['🏥 Clinic', c.x, c.z]); } return l; };
   taxi = window.DSAT_TAXI.install({ $, vehicles, peds, keys, angDiff, toast, banner, showPrompt, addMoney, pointBlocked, isSea, inBlock, groundY, createVehicle, removeVehicle, driveVehicle, startRide, endRide, nearestVehicle, closePhone, renderPhone, roadChaser(v, dt, to, sp, flee) { if (!v.ai) v.ai = { i: clamp(Math.round((v.pos.x + HALF) / CELL), 0, N), j: clamp(Math.round((v.pos.z + HALF) / CELL), 0, N), dx: 0, dz: 0 }; updateRoadChaser(v, dt, to, sp, flee); }, worldCollide: vehicleWorldCollide, P: () => P, curHouse: () => curHouse, flying: () => flying, gps: () => gpsWaypoint,
     clearGps() { gpsWaypoint = null; wpMarker.visible = false; gpsCache = null; }, openMap() { if ($('bigMap').hidden) toggleBigMap(); }, mapOpen: () => !$('bigMap').hidden, honk: () => sfx.horn(0.4), beep: () => tone(660, 0.12, 0.15), inGrid: (x, z) => Math.abs(x) < HALF + 8 && Math.abs(z) < HALF + 8,
@@ -6872,7 +6863,6 @@ if (window.DSAT_DRIFT) try { drift = window.DSAT_DRIFT.install({ groundY, T, sce
 if (window.DSAT_SPLASH) try { splash = window.DSAT_SPLASH.install({ T, WX, tfbm, HALF, ROAD, inBlock, peds, vehicles, velOf, keys, noiseHit, P: () => P, bol: () => bol, curHouse: () => curHouse, pool: (n) => particlePool(n, smokeTex, T.NormalBlending) }); } catch (e) { console.warn('splash off', e); }
 if (window.DSAT_BOL) try {
   bol = window.DSAT_BOL.install({ T, camera, peds, vehicles, keys, P: () => P, wanted: () => wanted, night: () => night, rain: () => WX.rain, voiceOn: () => talkVoiceOn && A.on, jail: () => jail, busy: () => !started || paused || !!CUT || talkOpen || shopOpen || switching || playerDownT > 0 || cheatOpen || subT > 0 || !!flying || !!(rail && rail.riding) });
-  for (const [key, word] of [['joke', 'joke'], ['paise', 'paise'], ['police', 'police'], ['gari', 'gari'], ['khana', 'khana'], ['salam', 'salam']]) { const it = TALK.find((q) => q.k.includes(word)); if (it) it.r.push(...bol.TALK_MORE[key]); }
 } catch (e) { console.warn('bol off', e); }
 rebuildEnv(); updateSky(0);
 $('loading').textContent = 'Ready.';
@@ -6880,6 +6870,10 @@ requestAnimationFrame(loop);
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
 window.addEventListener('error', (e) => console.log('GAME_ERROR ' + e.message + ' @' + e.lineno));
-window.__dsat = { node, get why() { return [paused, !!switching, !!P.car, playerDownT, downKind, +camYaw.toFixed(2), !!P.seat, !!P.ride, !!P.heli, !!P.soaring, flying ? 1 : 0, JSON.stringify(keys)]; }, get lands() { return lands; }, get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+try {
+  const PL = { hospital: () => [blockMin(1) + 30, blockMin(1) - 4], police: () => [blockMin(6) + 30, blockMin(2) - 4], show: () => [SHOPS[0].x, SHOPS[0].z], repair: () => [SHOPS[1].x, SHOPS[1].z], mod: () => [SHOPS[2].x, SHOPS[2].z], airport: () => [-455, AIRPORTS.city.desk.z], station: () => [-421, AIRPORTS.city.desk.z - 14], prison: () => [297, 66], villa: () => [blockMin(0) + 30, blockMin(7) - 4], beach: () => [PIER.x, SHORE - 26], daniyal: () => homes && homes.at('daniyal'), jarvis: () => homes && homes.at('jarvis'), highway: () => roads && roads.start };
+  if (window.DSAT_BAAT) baat = window.DSAT_BAAT.install({ clock: () => $('clock').textContent, night: () => night > 0.5, rain: () => WX.rain || 0, money: () => P.money, wanted: () => wanted, hero: () => cap(P.def.name), pos: () => [P.pos.x, P.pos.z], place: (id) => { try { return PL[id] ? PL[id]() : null; } catch (e) { return null; } } });
+} catch (e) { console.warn('baat off', e); }
+window.__dsat = { node, get baat() { return baat; }, pals, get contacts() { return CONTACTS; }, get gps() { return gpsWaypoint; }, pedAt: spawnPedAt, key: (c) => dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), phoneCall: (k) => { openPhone(); phoneCall({ key: k, name: cap(k), letter: k[0].toUpperCase(), color: '#888' }); }, talk: { get open() { return talkOpen; }, get who() { return talkWith; }, send: talkSend, close: closeTalk }, get why() { return [paused, !!switching, !!P.car, playerDownT, downKind, +camYaw.toFixed(2), !!P.seat, !!P.ride, !!P.heli, !!P.soaring, flying ? 1 : 0, JSON.stringify(keys)]; }, get lands() { return lands; }, get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();

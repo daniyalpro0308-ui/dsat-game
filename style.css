@@ -348,3 +348,7 @@ body.is-touch #vitals{left:180px;top:10px;transform:scale(.75);transform-origin:
 .ww-items i{font-style:normal;font-size:22px}
 @media (max-height:640px){#weaponWheel{transform:translateY(18px) scale(.72)}}
 @media (max-width:760px){#weaponWheel{transform:scale(.56)}}
+
+.talk-quick{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto}
+.talk-quick button{flex:none;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,181,71,.45);background:rgba(255,181,71,.12);color:#ffe2b0;font:600 12px Inter,sans-serif;cursor:pointer}
+.ph-contacts{flex-wrap:wrap}
