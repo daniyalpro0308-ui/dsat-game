@@ -600,7 +600,7 @@ var taxi = null; // phone taxi (taxi.js)
 var lands = null; // Sandstone, Frostvale and Neon Bay (lands.js)
 var rail = null; // railway stations and the train between the countries (train.js)
 var drift = null; // sliding, tyre marks, drift points (drift.js)
-var jail = null, bol = null, homes = null, roads = null, fourd = null; // prison and station inside (jail.js), people who speak Hindi (bol.js)
+var jail = null, bol = null, homes = null, roads = null, fourd = null, perf = null, shadowStep = 2; // prison and station inside (jail.js), people who speak Hindi (bol.js)
 var life = null; // sunset road, forest, islands and street life (life.js)
 let planeFloor = null; // the cabin you are flying in (set while aboard)
 function groundY(x, z) {
@@ -3345,15 +3345,15 @@ function loop(now) {
   if (photo && photo.state.active) { photo.frame(); last = now; tuneT0 = 0; return; } // the world is frozen while a photo renders
   const realDt = Math.max(0, Math.min(0.05, (now - last) / 1000)); slowMo = Math.max(0, slowMo - realDt);
   const dt = realDt * (wwOpen ? 0.2 : 1) * (slowMo > 0 ? 0.35 : 1); last = now;
-  update(dt);
+  const js0 = performance.now(); update(dt);
   if (!started) { // slow orbit on the title screen
     const a = now / 14000; camera.position.set(Math.cos(a) * 260, 120, Math.sin(a) * 260 + 60); camera.lookAt(0, 30, 40);
   }
   mpUpdate(dt);
   sky.position.copy(camera.position);
   autoTune(now); // before drawing: changing the size clears the screen, which used to flash black
-  if (frames % 2 === 0) renderer.shadowMap.needsUpdate = true;
-  if (fourd) { fourd.update(dt); fourd.before(); } if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } if (fourd) fourd.after(); frames++;
+  if (frames % shadowStep === 0) renderer.shadowMap.needsUpdate = true;
+  if (fourd) { fourd.update(dt); fourd.before(); } if (perf) perf.before(); if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } if (fourd) fourd.after(); if (perf) perf.state.js += (performance.now() - js0 - perf.state.js) * 0.1; frames++;
 }
 
 /* ================= talk to people (Urdu voice chat) ================= */
@@ -6758,16 +6758,21 @@ function autoTune(now) {
   if (!tuneT0) { tuneT0 = now; tuneN = 0; return; }
   tuneN++; const span = now - tuneT0; if (span < 1500) return;
   const fps = tuneN * 1000 / span; tuneT0 = now; tuneN = 0;
-  if (fps < 45) {
+  // Find out what is slow first. A slow processor is not helped by a blurred picture, so then there is less to draw; shadows always stay on.
+  const busy = perf ? perf.state.js * fps / 1000 : 0, cpu = busy > 0.6;
+  if (fps < 42) {
     tuneSlow++;
-    if (FX.level > 1 && resScale <= 0.8) FX.level = 1;   // drop planar reflection + half the fog steps before anything else
-    else if (resScale > 0.65) { resScale = Math.max(0.6, resScale - 0.1); applyRes(); }
-    else if (SET.gfx === 'high') { /* the player asked for the full look: never switch the effects off */ }
-    else if (!autoBloomOff) autoBloomOff = true;
-    else if (tuneSlow > 4 && PED_N > 18) { PED_N = 20; TRAFFIC_N = 24; LOD_FAR = 60; if (roads) roads.max = 9; }
-    else if (renderer.shadowMap.enabled && tuneSlow > 6) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
+    if (cpu) {
+      if (FX.level > 1) FX.level = 1; // the mirror on the road draws everything a second time
+      else if (perf.state.k < 0.016) perf.state.k += 0.0035;
+      else if (shadowStep < 4) shadowStep++;
+      else if (PED_N > 20 && tuneSlow > 3) { PED_N = 20; TRAFFIC_N = 26; LOD_FAR = 60; if (roads) roads.max = 9; }
+      else if (fps < 24 && SET.gfx !== 'high' && tuneSlow > 8) autoBloomOff = true;
+    } else if (FX.level > 1) FX.level = 1;
+    else if (SET.gfx !== 'high' && !autoBloomOff && fps < 32) autoBloomOff = true;
+    else if (resScale > 0.8) { resScale = Math.max(0.78, resScale - 0.08); applyRes(); }
   } else if (fps > 57) {
-    tuneSlow = 0;
+    tuneSlow = 0; if (perf && perf.state.k > 0.009) perf.state.k -= 0.001;
     if (resScale < 1) { resScale = Math.min(1, resScale + 0.05); applyRes(); }
   }
 }
@@ -6869,6 +6874,7 @@ if (window.DSAT_TAXI) try {
     clearGps() { gpsWaypoint = null; wpMarker.visible = false; gpsCache = null; }, openMap() { if ($('bigMap').hidden) toggleBigMap(); }, mapOpen: () => !$('bigMap').hidden, honk: () => sfx.horn(0.4), beep: () => tone(660, 0.12, 0.15), inGrid: (x, z) => Math.abs(x) < HALF + 8 && Math.abs(z) < HALF + 8,
     places() { const r = regionAt(P.pos.x, P.pos.z), l = r ? awayPlaces(r) : cityPlaces(), t = r ? null : gpsTarget0() || (nextMarker.visible ? nextMarker.position : null); if (gpsWaypoint && regionAt(gpsWaypoint.x, gpsWaypoint.z) === r) l.unshift(['📍 Mera GPS point', gpsWaypoint.x, gpsWaypoint.z, 2]); if (t && !regionAt(t.x, t.z)) l.unshift(['⭐ Mission ki jagah', t.x, t.z, 1]); return l; } });
 } catch (e) { console.warn('taxi off', e); }
+if (window.DSAT_PERF) try { perf = window.DSAT_PERF.install({ T, scene, camera, P: () => P }); perf.tidy(); } catch (e) { console.warn('perf off', e); }
 if (window.DSAT_4D) try {
   fourd = window.DSAT_4D.install({ T, camera, canvas: renderer.domElement, on: SET.fx4, low: () => lowGfx, touch: () => isTouch, audio: () => A.ctx && A.on && A.ctx.state === 'running' ? A : null, shake: () => shake, P: () => P, room: () => !!curHouse, heli: () => HELI.vel, aim: () => aimHeld,
     live: () => started && !paused && !cheatOpen && !CUT && !switching && !flying && $('bigMap').hidden, rain: () => WX.rain, cold: () => { const q = P.car ? P.car.pos : P.pos, r = regionAt(q.x, q.z); return !!r && r.id === 'frost'; }, fire: () => flashes.length > 0 });
@@ -6895,6 +6901,6 @@ try {
   const PL = { hospital: () => [blockMin(1) + 30, blockMin(1) - 4], police: () => [blockMin(6) + 30, blockMin(2) - 4], show: () => [SHOPS[0].x, SHOPS[0].z], repair: () => [SHOPS[1].x, SHOPS[1].z], mod: () => [SHOPS[2].x, SHOPS[2].z], airport: () => [-455, AIRPORTS.city.desk.z], station: () => [-421, AIRPORTS.city.desk.z - 14], prison: () => [297, 66], villa: () => [blockMin(0) + 30, blockMin(7) - 4], beach: () => [PIER.x, SHORE - 26], daniyal: () => homes && homes.at('daniyal'), jarvis: () => homes && homes.at('jarvis'), highway: () => roads && roads.start };
   if (window.DSAT_BAAT) baat = window.DSAT_BAAT.install({ clock: () => $('clock').textContent, night: () => night > 0.5, rain: () => WX.rain || 0, money: () => P.money, wanted: () => wanted, hero: () => cap(P.def.name), pos: () => [P.pos.x, P.pos.z], place: (id) => { try { return PL[id] ? PL[id]() : null; } catch (e) { return null; } } });
 } catch (e) { console.warn('baat off', e); }
-window.__dsat = { node, get fourd() { return fourd; }, get roads() { return roads; }, get homes() { return homes; }, amenda, switchTo, get switching() { return !!switching; }, get min() { return gameMin; }, get baat() { return baat; }, pals, get contacts() { return CONTACTS; }, get gps() { return gpsWaypoint; }, pedAt: spawnPedAt, key: (c) => dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), phoneCall: (k) => { openPhone(); phoneCall({ key: k, name: k[0].toUpperCase() + k.slice(1), letter: k[0].toUpperCase(), color: '#888' }); }, talk: { get open() { return talkOpen; }, get who() { return talkWith; }, send: talkSend, close: closeTalk }, get why() { return [paused, !!switching, !!P.car, playerDownT, downKind, +camYaw.toFixed(2), !!P.seat, !!P.ride, !!P.heli, !!P.soaring, flying ? 1 : 0, JSON.stringify(keys)]; }, get lands() { return lands; }, get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
+window.__dsat = { node, get perf() { return perf; }, composer, FX, scene0: scene, get tune() { return { resScale, autoBloomOff, shadowStep, level: FX.level, PED_N, TRAFFIC_N, shadows: renderer.shadowMap.enabled }; }, fxOff(v) { autoBloomOff = v; }, get fourd() { return fourd; }, get roads() { return roads; }, get homes() { return homes; }, amenda, switchTo, get switching() { return !!switching; }, get min() { return gameMin; }, get baat() { return baat; }, pals, get contacts() { return CONTACTS; }, get gps() { return gpsWaypoint; }, pedAt: spawnPedAt, key: (c) => dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), phoneCall: (k) => { openPhone(); phoneCall({ key: k, name: k[0].toUpperCase() + k.slice(1), letter: k[0].toUpperCase(), color: '#888' }); }, talk: { get open() { return talkOpen; }, get who() { return talkWith; }, send: talkSend, close: closeTalk }, get why() { return [paused, !!switching, !!P.car, playerDownT, downKind, +camYaw.toFixed(2), !!P.seat, !!P.ride, !!P.heli, !!P.soaring, flying ? 1 : 0, JSON.stringify(keys)]; }, get lands() { return lands; }, get rail() { return rail; }, get taxi() { return taxi; }, toggleVehicle, get verd() { return verd; }, colliders, PLANES, planeInteract, fly(id, to) { ticket = { from: id, to }; boardPlane(PLANES[id]); }, get flying() { return flying; }, get splash() { return splash; }, get drift() { return drift; }, get jail() { return jail; }, get bol() { return bol; }, playerDown, tryDoor, respawnPlayer, get wanted() { return wanted; }, get house() { return curHouse && curHouse.id; }, setWeapon(w) { P.weapon = w; }, get life() { return life; }, WX, STATIONS, nextStation, get station() { return A.radio ? radioSt().name : null; }, A, openEnding() { openShop({ id: 'choice', name: 'AAKHRI FAISLA' }); }, get ending() { return ending; }, get cut() { return !!CUT; }, get shop() { return shopNow && shopNow.id; }, openShop, closeShop, SHOPS, HOUSES, exitHouse, get camYaw() { return camYaw; }, get isTouch() { return isTouch; }, get mouseLocked() { return pointerLocked; }, players, vehicles, peds, get P() { return P; }, get frames() { return frames; }, scene, renderer, camera, get gfx() { return gfx; }, get photo() { return photo; }, makeHuman, animateHuman, get town() { return town; }, get prison() { return prison; }, get coral() { return coral; }, createVehicle, enterVehicle, exitVehicle, enterHeli, HELI, keys, isSea, groundY, openWeaponWheel, closeWeaponWheel, toggleTow, get prompt() { return promptText; }, step(s) { for (let t = 0; t < s; t += 0.05) update(0.05); }, get P2() { return { x: Math.round(P.pos.x), y: +P.y.toFixed(1), z: Math.round(P.pos.z), swim: !!P.swim, car: P.car && P.car.kind, heli: !!P.heli, hp: Math.round(P.health) }; }, RBX, makeCar(k, c) { const v = makeCar(k, c); upgradeCar(v, k); return v; }, T, look(x, z, yaw, pitch) { P.pos.set(x, 0, z); P.y = groundY(x, z); P.face = camYaw = yaw; camPitch = pitch == null ? 0.12 : pitch; }, enter(h) { enterHouse(h); }, setWeather, setTime(m) { gameMin = m; }, get fx() { return { level: FX.level, on: fxActive(), res: resScale }; } };
 }
 })();

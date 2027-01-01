@@ -58,3 +58,6 @@ Cars throw up water in the rain, much more in a real puddle and at speed. People
 
 ## 4D effects
 `fourd.js`, like a 4D cinema. The camera leans in bends and shakes with the road, rain and sea spray run down the lens, ice grows at the edges in Frostvale, the wind roars at speed, blasts thump, and the heart beats when you are badly hurt. A phone vibrates and a connected controller rumbles if the browser allows it. Switch: Settings, or the cheat `4D`
+
+## Depth and speed
+`depth.js` adds shape to every material: dark wall feet, darker undersides, light edges and haze in the distance. It works with the picture effects off too. `perf.js` skips things too small to see, people and cars behind you, and joins building parts. The automatic tuning checks whether the processor or the graphics chip is slow, and never switches the shadows off unless you choose low graphics
