@@ -43,7 +43,7 @@ window.DSAT_BOL = { install(ctx) {
   ];
   const JAIL = {
     in: [['g', 'Welcome! Checkout ka time hum batayenge.', 'वेलकम! चेकआउट का टाइम हम बताएँगे।'], ['h', 'Wifi ka password kya hai?', 'वाई फ़ाई का पासवर्ड क्या है?'], ['g', 'Chup chaap baitho.', 'चुप चाप बैठो।'], ['h', 'Sab chhote letters mein?', 'सब छोटे लेटर्स में?']],
-    caught: [['g', 'Tala chhed raha hai? Das second aur!', 'ताला छेड़ रहा है? दस सेकंड और!'], ['h', 'Main to bas saaf kar raha tha!', 'मैं तो बस साफ़ कर रहा था!']],
+    caught: [['g', 'Tala chhed raha hai? Judge ko bataunga!', 'ताला छेड़ रहा है? जज को बताऊँगा!'], ['h', 'Main to bas saaf kar raha tha!', 'मैं तो बस साफ़ कर रहा था!']],
     bail: [['g', 'Bail aa gayi. Phir milenge, pakka.', 'बेल आ गई। फिर मिलेंगे, पक्का।'], ['h', 'Is hotel ko ek star doonga.', 'इस होटल को एक स्टार दूँगा।']],
     time: [['g', 'Saza poori. Chalo nikalo, bistar kisi aur ko chahiye.', 'सज़ा पूरी। चलो निकलो, बिस्तर किसी और को चाहिए।'], ['h', 'Itni jaldi? Abhi to dosti hui thi.', 'इतनी जल्दी? अभी तो दोस्ती हुई थी।']],
     run: [['h', 'Tala khula, kismat khuli!', 'ताला खुला, क़िस्मत खुली!']],

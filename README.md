@@ -19,8 +19,9 @@ The 26 realistic people come from the [Microsoft Rocketbox Avatar Library](https
 Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.txt`). The 3D car model is credited on the start screen of the game.
 
 ## Arrest, police station and prison
-- First arrest: the lockup at the police station. `E` pays the bail, 45 seconds set you free. Hold `H` to open the lock, but the officers shout and run after you when you step out
+- First arrest: the lockup at the police station. `E` pays the bail. After 3 minutes you stand before the judge. Hold `H` to open the lock, but the officers shout and run after you when you step out
 - Caught while escaping, or arrested again after an escape: the State Prison (`jail.js`). The day goes cell, hall, exercise yard. Yellow marks are things to do: ludo, a trade with Chacha Karim, food, cleaning, weights, basketball, push-ups
+- The judge gives a sentence in years: more stars and more escapes mean more years. Plead guilty, deny it, pay a lawyer or stay silent. One year is 4 hours of the real clock, and it also runs while the game is closed. An escape does not delete the rest of the sentence
 - Ways out of the prison: a piece of wire for the cell lock (then pass the guard at the door while he sleeps), or pliers for the weak wall in the yard during exercise time. Both are hidden or sold for tokens. Or wait, or pay the lawyer with `E`
 - Guards inside react to fights and escapes. 21 officers stand in the yard
 - The gate and the barrier are shut. They open only for an important visitor in a black car. Ask the guard at the gate (`E`) to visit somebody in the visiting room
