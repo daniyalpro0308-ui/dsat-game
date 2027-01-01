@@ -2499,18 +2499,18 @@ function enterHouse(h) {
   tone(520, 0.15, 0.2, 'triangle');
 }
 function exitHouse() {
-  const h = curHouse; if (!h) return; if (jail && jail.on) return;
+  const h = curHouse; if (!h) return; if (jail && jail.on && !jail.loose) return;
   if (buildMode) { buildMode = false; refreshGhost(); }
   curHouse = null; roomLight.intensity = 0;
   P.pos.set(h.out[0], 0, h.out[1]); P.y = groundY(h.out[0], h.out[1]); P.face = h.outFace; camYaw = h.outFace; camPitch = 0.25; if (jail) jail.left(h);
 }
 function tryDoor() {
-  if (P.car) return false; if (jail && jail.on) { jail.bail(); return true; }
+  if (P.car) return false; if (jail && jail.on && jail.key()) return true;
   if (curHouse) { if (dist2(P.pos.x, P.pos.z, curHouse.exit[0], curHouse.exit[1]) < 5) { exitHouse(); return true; } return false; }
   for (const h of HOUSES) if (dist2(P.pos.x, P.pos.z, h.out[0], h.out[1]) < 7) {
     if (wanted > 0) { toast('Lose the cops before going inside'); return true; }
     if (mission) { toast('Finish the mission first'); return true; }
-    enterHouse(h); return true;
+    if (jail && jail.door(h)) return true; enterHouse(h); return true;
   }
   return false;
 }
@@ -2655,6 +2655,7 @@ function updateRides(dt) {
   if (!curHouse && !flying) { let n = null; const i = REGION_RECTS.findIndex(([a, b, c, d]) => P.pos.x > a && P.pos.x < b && P.pos.z > c && P.pos.z < d); if (i >= 0) n = COUNTRIES[i + 1][0]; else if (P.pos.z > -1600 && !isSea(P.pos.x, P.pos.z)) n = 'LOS AZULES'; if (n && n !== landName) { landName = n; if (P.heli || (P.car && P.car.cfg.boat) || P.swim || P.soaring) banner('WELCOME TO ' + n, 'You crossed the sea', '#4fb3ff', 3); } }
 }
 function respawnPlayer() {
+  if (jail && jail.revive()) { clearWanted(); return; }
   const hospital = [blockMin(1) + 30, blockMin(1) + 2.5], station = [blockMin(6) + 30, blockMin(2) + 2.5];
   let [x, z] = downKind === 'FLATLINED' ? hospital : prison ? prison.release : station;
   { const rg = regionAt(P.pos.x, P.pos.z); if (rg) { const c = rg.clinic(); if (c) { x = c.x; z = c.z; } } }
@@ -2662,7 +2663,7 @@ function respawnPlayer() {
   const lockUp = downKind !== 'FLATLINED' && jail && prison && x === prison.release[0];
   if (downKind === 'FLATLINED') P.money = Math.max(0, P.money - 500); else if (!lockUp) P.money = Math.floor(P.money * 0.9);
   P.pos.set(x, 0.3, z); P.y = 0.3; P.health = 100; P.human.rotation.set(0, Math.PI, 0); P.face = Math.PI; camYaw = Math.PI;
-  if (lockUp) { clearWanted(); jail.lock(); }
+  if (lockUp) { clearWanted(); jail.arrest(); }
   else if (downKind !== 'FLATLINED' && prison && x === prison.release[0]) { P.pos.y = P.y = 0; toast('You served your time at the State Prison. The gate is open.', 5); }
   clearWanted(); for (const v of vehicles.slice()) if (v.role === 'police' || v.role === 'leaving') removeVehicle(v);
   save();
@@ -3567,11 +3568,11 @@ function repaint(v, hex) {
   const old = body.material, nm = old.clone(); nm.color.setHex(hex); v.colorHex = hex;
   v.group.traverse((o) => { if (o.isMesh && o.material === old) o.material = nm; });
 }
-function shopRow(title, desc, price, fn, disabled) {
+function shopRow(title, desc, price, fn, disabled, label) {
   const row = document.createElement('div'); row.className = 'cheat-row shop-row';
   const b = document.createElement('b'); b.textContent = title; const s = document.createElement('span'); s.textContent = desc;
   const btn = document.createElement('button'); btn.type = 'button';
-  btn.textContent = disabled ? disabled : price ? '$' + price.toLocaleString() : 'FREE';
+  btn.textContent = disabled ? disabled : price ? '$' + price.toLocaleString() : label || 'FREE';
   btn.disabled = !!disabled || (price > 0 && P.money < price);
   if (!disabled && price > P.money) btn.textContent = '$' + price.toLocaleString() + ' (not enough cash)';
   btn.addEventListener('click', () => { if (price && P.money < price) return; if (price) addMoney(-price); fn(); sfx.pickup ? sfx.pickup() : tone(880, 0.12, 0.2); renderShop(); });
@@ -3579,7 +3580,7 @@ function shopRow(title, desc, price, fn, disabled) {
 }
 function renderShop() {
   const s = shopNow; if (!s) return; $('shopTitle').textContent = s.name; $('shopList').innerHTML = ''; $('shopMoney').textContent = 'Your cash: ' + fmtMoney(P.money);
-  if (life && life.renderShop(s, shopRow)) return;
+  if (life && life.renderShop(s, shopRow)) return; if (jail && jail.shop(s, shopRow)) return;
   if (s.id === 'choice') { ENDINGS.forEach((o, i) => shopRow(o.title, o.desc, 0, () => pickEnding(i))); return; }
   if (s.id === 'show') {
     for (const c of SHOWROOM) shopRow(KINDS[c.kind].name, c.desc + ' · top speed ' + Math.round(KINDS[c.kind].max * 3.6) + ' km/h', c.price, () => buyCar(c));
@@ -6814,7 +6815,7 @@ try {
       CHEATS.push({ code: 'SUNSET', num: '9600', desc: 'Sunset Road: petrol pump, fire station, restaurant, club, clothes', fn: hop(320, -141, Math.PI / 2) }, { code: 'FOREST', num: '9700', desc: 'Forest camp behind Sunset Road', fn: hop(410, -236, Math.PI) }, { code: 'ISLAND', num: '9800', desc: 'Palm Island in the south sea', fn: hop(-180, 612, 0) });
     } catch (e) { console.warn('life off', e); }
     if (window.DSAT_JAIL && prison) try {
-      jail = window.DSAT_JAIL.install(Object.assign({}, tctx, { enterHouse, addHeat, addMoney, toast, banner, showPrompt, keys, get bol() { return bol; }, setCam: (y, p) => { camYaw = y; camPitch = p; } }), town.kit, prison);
+      jail = window.DSAT_JAIL.install(Object.assign({}, tctx, { enterHouse, leaveRoom() { curHouse = null; roomLight.intensity = 0; }, clearWanted() { if (wanted || heat) clearWanted(); }, wanted: () => wanted, collide: collideCircle, cuff: () => playerDown('CUFFED'), train() { SK.stamina = Math.min(100, SK.stamina + 2); }, panel: (s) => openShop(s), closePanel: () => closeShop(), removeVehicle, heroLook: (k) => (k === 'amenda' ? { rb: 'f05', tint: 0.6, skin: 0xe2ae8b, shirt: 0xb0124f, pants: 0xb0124f, hair: 0x3a1f10, hairStyle: 'long', dress: true } : Object.assign({ hero: true }, CHARS[k].look)), addHeat, addMoney, toast, banner, showPrompt, keys, get bol() { return bol; }, setCam: (y, p) => { camYaw = y; camPitch = p; } }), town.kit, prison);
       STATION_OFFICERS.length = 0; // jail.js puts its own officers behind the desks
       CHEATS.push({ code: 'JAIL', num: '9900', desc: 'Get locked up in the state prison (bail, wait or pick the lock)', fn: () => { if (curHouse || P.car || P.heli || P.ride || mission) { toast('Get out first', 2.5); return; } jail.lock(); } });
     } catch (e) { console.warn('jail off', e); }

@@ -10,14 +10,14 @@ window.DSAT_JAIL = { install(ctx, kit, prison) {
     const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: 0.7 })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m;
   }
   const bars = (x0, z0, x1, z1, y, h, col = '#39424a') => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 0.26)); for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; tube('metal', [x, y, z], [x, y + h, z], 0.028, 0.028, col, 5); } for (const k of [0.06, 0.5, 0.97]) tube('metal', [x0, y + h * k, z0], [x1, y + h * k, z1], 0.035, 0.035, col, 5); };
-  function person(list, rb, x, z, face, kind, path, name) {
-    const cop = rb[0] === 'c', fem = rb === 'inf0' || rb === 'cop2', h = ctx.makeHuman({ rb, cop, skin: 0xc08559, shirt: cop ? 0x1f3a6e : 0xe8701c, pants: cop ? 0x14161a : 0xe8701c, hair: 0x15110e, shoes: 0x222222, hairStyle: fem ? 'long' : 'short', beard: false });
+  function person(list, rb, x, z, face, kind, path, name, look) {
+    const cop = rb[0] === 'c', fem = rb === 'inf0' || rb === 'cop2', h = ctx.makeHuman(look || { rb, cop, skin: 0xc08559, shirt: cop ? 0x1f3a6e : 0xe8701c, pants: cop ? 0x14161a : 0xe8701c, hair: 0x15110e, shoes: 0x222222, hairStyle: fem ? 'long' : 'short', beard: false });
     const p = { isPed: true, local: true, indoor: true, h, bx: 0, bz: 0, t: 0, dir: 1, speed: 1.1, state: 'post', timer: 0, pos: new T.Vector3(x, 0, z), vel: new T.Vector3(), phase: 0, female: fem, name: name || (cop ? 'Prison guard' : 'Inmate'), path, to: 1 };
     h.position.copy(p.pos); h.rotation.y = face; scene.add(h); h.traverse((o) => (o.userData.entity = p)); ctx.peds.push(p); list.push(p); if (kind) ctx.setWork(p, kind); return p;
   }
   const ready = () => (window.RB && 'inf0' in window.RB && 'inm0' in window.RB && 'cop2' in window.RB) || performance.now() > 120000; // the orange prison clothes are loaded after the start
   const clear = (list) => { for (const p of list) if (ctx.peds.includes(p)) ctx.removePed(p); list.length = 0; };
-  function patrol(list, dt) { for (const p of list) { if (p.state === 'flee' && (p.calm = (p.calm || 0) + dt) > 4 || p.state === 'return' || p.state === 'walk') { p.state = 'post'; p.calm = 0; } if (p.state !== 'post' || !p.path) continue; const [tx, tz] = p.path[p.to], dx = tx - p.pos.x, dz = tz - p.pos.z, l = Math.hypot(dx, dz); if (l < 0.3) { p.to = (p.to + 1) % p.path.length; continue; } p.pos.x += dx / l * p.speed * dt; p.pos.z += dz / l * p.speed * dt; p.phase += dt * p.speed * 5.5; p.h.rotation.y = Math.atan2(dx, dz); ctx.animateHuman(p.h, p.phase, 0.55); } }
+  function patrol(list, dt) { for (const p of list) { if (p.chase) continue; if (p.state === 'flee' && (p.calm = (p.calm || 0) + dt) > 4 || p.state === 'return' || p.state === 'walk') { p.state = 'post'; p.calm = 0; } if (p.state !== 'post' || !p.path) continue; const [tx, tz] = p.path[p.to], dx = tx - p.pos.x, dz = tz - p.pos.z, l = Math.hypot(dx, dz); if (l < 0.3) { p.to = (p.to + 1) % p.path.length; continue; } p.pos.x += dx / l * p.speed * dt; p.pos.z += dz / l * p.speed * dt; p.phase += dt * p.speed * 5.5; p.h.rotation.y = Math.atan2(dx, dz); ctx.animateHuman(p.h, p.phase, 0.55); } }
 
   /* ---------- cell block: 28 cells on two floors ---------- */
   const OX = 2600 + ctx.HOUSES.length * 60, CW = 3.4, zc = (k) => -12 + k * CW, MY = 5, room = new T.Group(); room.name = 'jail-inside';
@@ -46,17 +46,6 @@ window.DSAT_JAIL = { install(ctx, kit, prison) {
   ctx.addCollider(OX - 6, zc(MY) + 0.9, 0.2, 1.1, 3.4); const doorC = ctx.colliders[ctx.colliders.length - 1], doorX = [doorC.minX, doorC.maxX], door = new T.Group(); at(0, 0); bars(0, -0.52, 0, 0.52, 0, 3.05, '#c9862a'); bx('metal', 0, 1.2, -0.36, 0.14, 0.34, 0.26, '#c9ced2'); flush(door); scene.add(door);
   jail.inMarker = ctx.makeMarker(0x5fdc7a); ctx.setMarker(jail.inMarker, OX, 12.4, 0.4); jail.marker = ctx.makeMarker(0xff8a2a); ctx.setMarker(jail.marker, jail.out[0], jail.out[1], 0.4); ctx.HOUSES.push(jail);
 
-  /* ---------- being locked up ---------- */
-  const S = { on: false, open: 1, t: 0, pick: 0, how: '' }, crew = [], TIME = 45; let guard = null, warned = 0;
-  const bailSum = () => Math.min(ctx.P().money, Math.max(100, Math.round(ctx.P().money * 0.1)));
-  function lock() {
-    ctx.enterHouse(jail); const P = ctx.P(); P.pos.set(OX - 7.4, 0, zc(MY) + 0.4); P.y = 0; P.face = PI / 2; ctx.setCam(PI / 2, 0.1); P.weapon = 'fist'; Object.assign(S, { on: true, open: 0, t: TIME, pick: 0, how: '' }); doorC.minX = doorX[0]; doorC.maxX = doorX[1];
-    ctx.banner('JAIL', 'E = bail · H daba kar tala kholo · ya ' + TIME + ' second intezar', '#ff8a2a', 5); ctx.bol && ctx.bol.jail('in');
-  }
-  function release(how) { S.on = false; S.how = how; doorC.minX = 1e6; doorC.maxX = 1e6; ctx.tone(160, 0.4, 0.3, 'square', 90); ctx.toast(how === 'run' ? 'Tala khul gaya! Chupke se hare darwaze tak jao' : 'Cell khul gaya. Hare darwaze se bahar jao', 5); ctx.bol && ctx.bol.jail(how); }
-  function bail() { const c = bailSum(); ctx.addMoney(-c); ctx.toast('Bail: -$' + c.toLocaleString('en-US'), 3); release('bail'); }
-  function left(h) { if (h !== jail) return; const how = S.how; S.on = false; S.how = ''; if (!how) return; const P = ctx.P(); P.pos.set(prison.release[0] - 20, 0, prison.release[1]); P.y = 0; P.face = -PI / 2; ctx.setCam(-PI / 2, 0.2); if (how === 'run') { ctx.addHeat(8); ctx.banner('JAIL BREAK', 'Police peeche hai. Bhaago!', '#ff4d4d', 4); } else ctx.toast('Azaad! Ab shareef ban kar rehna.', 4); }
-
   /* ---------- police station inside ---------- */
   const st = ctx.HOUSES.find((h) => h.id === 'police'), cops = [], pr = new T.Group(); pr.name = 'station-inside';
   if (st) {
@@ -65,12 +54,13 @@ window.DSAT_JAIL = { install(ctx, kit, prison) {
     bx('wood', -4.6, 0.55, 1.6, 8.8, 1.1, 0.8, '#3a4a58'); bx('metal', -4.6, 1.12, 1.6, 9, 0.07, 1, '#c9ced2'); for (let i = 0; i < 5; i++) tube('metal', [-9 + i * 2.2, 1.1, 1.6], [-9 + i * 2.2, 2.4, 1.6], 0.03, 0.03, '#59636a', 5); bx('metal', -4.6, 2.4, 1.6, 8.9, 0.06, 0.08, '#59636a'); solid(x0 - 4.6, 1.6, 9, 0.9, 1.2);
     for (const [x, z] of [[-7.5, -2.6], [-3.8, -2.6], [-3.8, -5.4]]) { bx('wood', x, 0.74, z, 1.9, 0.07, 0.95, '#7b6750'); for (const s of [-1, 1]) bx('metal', x + s * 0.8, 0.36, z, 0.4, 0.72, 0.85, '#59636a'); bx('metal', x, 1.12, z - 0.18, 0.72, 0.45, 0.05, '#15181b'); bx('glow', x, 1.12, z - 0.15, 0.65, 0.38, 0.02, '#6fb4d6'); bx('paint', x + 0.6, 0.82, z + 0.1, 0.32, 0.09, 0.42, '#e9e1c8'); tube('paint', [x - 0.65, 0.78, z + 0.1], [x - 0.65, 0.89, z + 0.1], 0.045, 0.055, '#ffffff', 8); solid(x0 + x, z, 1.9, 1, 0.8); }
     for (let i = 0; i < 8; i++) bx('paint', -10.79, 1.35 + i * 0.12, -5.2, 0.02, i % 4 ? 0.012 : 0.03, 2.2, '#1b1e22'); bx('paint', -10.8, 1.8, -5.2, 0.015, 1.3, 2.3, '#f1efe6'); tube('metal', [-8.3, 0, -5.2], [-8.3, 1.45, -5.2], 0.04, 0.04, '#25292d', 6); bx('metal', -8.3, 1.55, -5.2, 0.28, 0.2, 0.22, '#15181b'); tube('glass', [-8.44, 1.55, -5.2], [-8.6, 1.55, -5.2], 0.07, 0.07, '#7fa3b4', 10, true); // mugshot wall
-    for (const [a, b] of [[-7.6, -3.2], [-3.2, 1.2]]) { bars(5.4, a, 5.4, b, 0, 3); bx('metal', 5.35, 1.2, (a + b) / 2 + 0.5, 0.14, 0.34, 0.26, '#c9ced2'); bx('metal', 5.4, 3.1, (a + b) / 2, 0.14, 0.2, b - a, '#59636a'); bx('metal', 10.2, 0.48, (a + b) / 2, 0.9, 0.08, 3.4, '#8d979c'); for (const q of [-1.4, 1.4]) bx('metal', 10.2, 0.24, (a + b) / 2 + q, 0.7, 0.46, 0.08, '#59636a'); tube('metal', [6.4, 0, a + 0.5], [6.4, 0.42, a + 0.5], 0.16, 0.23, '#b9c0c4', 10); bx('plaster', 8.2, 1.6, b, 5.6, 3.2, 0.14, '#aeb8b4'); solid(x0 + 5.4, (a + b) / 2, 0.2, b - a, 3); solid(x0 + 8.2, b, 5.6, 0.2, 3); }
+    for (const [a, b] of [[-7.6, -3.2], [-3.2, 1.2]]) { if (b > 0) { bars(5.4, a, 5.4, -0.6, 0, 3); bars(5.4, 0.6, 5.4, b, 0, 3); } else { bars(5.4, a, 5.4, b, 0, 3); bx('metal', 5.35, 1.2, (a + b) / 2 + 0.5, 0.14, 0.34, 0.26, '#c9ced2'); } bx('metal', 5.4, 3.1, (a + b) / 2, 0.14, 0.2, b - a, '#59636a'); bx('metal', 10.2, 0.48, (a + b) / 2, 0.9, 0.08, 3.4, '#8d979c'); for (const q of [-1.4, 1.4]) bx('metal', 10.2, 0.24, (a + b) / 2 + q, 0.7, 0.46, 0.08, '#59636a'); tube('metal', [6.4, 0, a + 0.5], [6.4, 0.42, a + 0.5], 0.16, 0.23, '#b9c0c4', 10); bx('plaster', 8.2, 1.6, b, 5.6, 3.2, 0.14, '#aeb8b4'); if (b > 0) { solid(x0 + 5.4, (a - 0.6) / 2, 0.2, -0.6 - a, 3); solid(x0 + 5.4, (b + 0.6) / 2, 0.2, b - 0.6, 3); } else solid(x0 + 5.4, (a + b) / 2, 0.2, b - a, 3); solid(x0 + 8.2, b, 5.6, 0.2, 3); }
     for (let i = 0; i < 6; i++) { bx('metal', 0.2 + i * 0.75, 1, -7.35, 0.72, 2, 0.5, i & 1 ? '#54708a' : '#4b657d'); bx('metal', 0.42 + i * 0.75, 1.1, -7.08, 0.05, 0.16, 0.04, '#d3d8db'); } solid(x0 + 2.1, -7.35, 4.6, 0.6, 2);
     for (let i = 0; i < 4; i++) bx('paint', 4.4 + i * 0.75, 0.46, 6.9, 0.62, 0.08, 0.6, '#24507e'), bx('paint', 4.4 + i * 0.75, 0.85, 7.2, 0.62, 0.6, 0.06, '#24507e'); bx('metal', 5.5, 0.4, 6.95, 3.1, 0.05, 0.1, '#59636a'); solid(x0 + 5.5, 7, 3, 0.8, 0.9); tube('paint', [9.8, 0, 6.8], [9.8, 1, 6.8], 0.22, 0.22, '#dfe5e8', 10); tube('glass', [9.8, 1, 6.8], [9.8, 1.5, 6.8], 0.19, 0.19, '#8cc6e0', 10, true);
     bx('wood', -6.8, 2.6, -7.6, 3.4, 1.7, 0.06, '#8a6540'); for (let i = 0; i < 9; i++) bx('paint', -8 + (i % 5) * 0.62, 2.25 + (i % 2) * 0.72, -7.55, 0.42, 0.52, 0.02, ['#f1efe6', '#e8d9a0', '#cfe0e8'][i % 3]); for (let i = 0; i < 4; i++) tube('paint', [-8 + i * 0.62, 2.35 + (i % 2) * 0.7, -7.52], [-7.4 + i * 0.62, 2.35 + ((i + 1) % 2) * 0.7, -7.52], 0.012, 0.012, '#c22f2f', 4); flush(pr);
     board(pr, [['BOOKING', 0.7]], '#12315c', '#ffffff', x0 - 4.6, 3.2, 1.6, 3.6, 0.7); board(pr, [['LOCKUP', 0.7]], '#7a2018', '#ffffff', x0 + 5.3, 3.65, -3.2, 2.6, 0.6, -PI / 2); board(pr, [['LOS AZULES POLICE', 0.42], ['HIFAZAT · INSAAF · CHAI', 0.25]], '#12315c', '#e8c76a', x0 - 1.4, 3.7, -7.62, 5, 1.2); board(pr, [['WANTED', 0.24], ['?', 0.42], ['$50,000', 0.2]], '#ead9ae', '#4a2a16', x0 - 10.78, 2.2, 4.4, 1.2, 1.7, PI / 2); scene.add(pr);
   }
+  const sdoor = new T.Group(); at(0, 0); bars(0, -0.6, 0, 0.6, 0, 3, '#c9862a'); bx('metal', 0, 1.2, -0.42, 0.14, 0.34, 0.26, '#c9ced2'); flush(sdoor); scene.add(sdoor); ctx.addCollider(st ? st.ox + 5.4 : 1e6, 0, 0.2, 1.2, 3); const sdoorC = ctx.colliders[ctx.colliders.length - 1], sdoorX = [sdoorC.minX, sdoorC.maxX];
   const DESK = [[-6.4, 0.2, 0, 'counter'], [-2.6, 0.2, 0, 'counter'], [-7.5, -3.7, 0, 'type'], [1.4, -4, 0.6, 'phone']];
 
   /* ---------- outside ---------- */
@@ -86,18 +76,180 @@ window.DSAT_JAIL = { install(ctx, kit, prison) {
   { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(wire, 3)); ext.add(new T.LineSegments(g, new T.LineBasicMaterial({ color: 0x9aa3a8 }))); } scene.add(ext);
   const px = ctx.police[0], pz = ctx.police[1], front = new T.Group(); for (const dx of [-24, -17, 17, 24]) palm(px + dx, pz - 18.5, 6.2 + rnd() * 1.5, 0.3); for (const dx of [-13.5, 13.5]) { at(px + dx, pz - 17); bx('stone', 0, 0.55, 0, 4, 0.5, 1.2, '#b9b3a4'); for (let i = 0; i < 7; i++) ball('paint', -1.6 + i * 0.53, 0.95, 0, 0.36, i & 1 ? '#4f8a3c' : '#6aa04a'); solid(px + dx, pz - 17, 4, 1.2, 1.1); } at(px - 26, pz - 24); bx('stone', 0, 0.5, 0, 1.8, 0.4, 1, '#8f8a7d'); bx('paint', 0, 3.4, 0, 1.4, 5.6, 0.5, '#12315c'); bx('glow', 0, 6.3, 0, 1.5, 0.16, 0.6, '#6fb4ff'); solid(px - 26, pz - 24, 1.6, 0.8, 6); flush(front); for (const ry of [0, PI]) board(front, [['P', 0.13], ['O', 0.13], ['L', 0.13], ['I', 0.13], ['C', 0.13], ['E', 0.13]], '#12315c', '#ffffff', px - 26, 3.4, pz - 24 + (ry ? -0.27 : 0.27), 1.2, 5, ry); scene.add(front);
 
-  const c = new T.Vector3(); let inS = false, fullJ = false, fullS = false;
-  function update(dt) {
-    ctx.camera.getWorldPosition(c); const h = ctx.curHouse(), P = ctx.P(), inJ = h === jail; room.visible = door.visible = inJ; pr.visible = h === st && !!st; ext.visible = !h && Math.hypot(c.x - 364, c.z - 71) < 330; front.visible = !h && Math.hypot(c.x - px, c.z - pz) < 280;
-    if (inJ && !crew.length) { guard = person(crew, 'cop0', OX - 2.4, -11, 0, null, [[OX - 2.8, -11.5], [OX - 2.8, 9], [OX + 2.8, 9], [OX + 2.8, -8]]); fullJ = false; }
-    if (inJ && !fullJ && ready()) { fullJ = true; person(crew, 'cop1', OX + 2.6, 11.4, -PI / 2, 'guard'); person(crew, 'inm0', OX - 0.6, -5.7, 0, 'talk'); person(crew, 'inm0', OX + 0.7, -3.3, PI, 'talk'); person(crew, 'inf0', OX + 7.2, zc(5), -PI / 2, 'talk'); person(crew, 'inm0', OX + 7, zc(4) + 0.4, -PI / 2, null); person(crew, 'inm0', OX - 7, zc(3), PI / 2, 'talk'); person(crew, 'inf0', OX + 7.1, zc(1), -PI / 2, 'phone'); }
-    if (!inJ && crew.length) { clear(crew); guard = null; } patrol(crew, dt);
-    const inP = !!st && h === st; if (!inP) fullS = false; if (inP && !fullS && ready()) { fullS = true; DESK.forEach(([x, z, f, k], i) => person(cops, i === 1 ? 'cop2' : 'cop' + (i % 2), st.ox + x, z, f, k, null, 'Officer ' + ['Asad', 'Nadia', 'Kamal', 'Rehan'][i])); person(cops, 'inm0', st.ox + 6.6, -5, -PI / 2, 'talk'); person(cops, 'inf0', st.ox + 6.6, -1, -PI / 2, null); } if (!inP && inS) clear(cops); inS = inP;
-    if (S.on && !inJ) S.on = false; S.open += ((S.on ? 0 : 1) - S.open) * Math.min(1, dt * 4); door.position.set(OX - 6 + (S.open > 0.02 ? 0.09 : 0), 0, zc(MY) + 0.9 - S.open * 1.08); if (!S.on && !S.how) { doorC.minX = 1e6; doorC.maxX = 1e6; }
-    if (!S.on) return; S.t -= dt; warned -= dt; const near = guard ? Math.hypot(guard.pos.x - P.pos.x, guard.pos.z - P.pos.z) : 99;
-    if (ctx.keys.KeyH) { if (near < 6.5 && guard.state === 'post') { if (warned <= 0) { warned = 3; S.pick = 0; S.t += 10; ctx.toast('Guard ne dekh liya! +10 second', 2.5); ctx.bol && ctx.bol.jail('caught'); } } else if (warned <= 0) { S.pick += dt / 6; if (Math.random() < dt * 5) ctx.tone(1500 + Math.random() * 900, 0.03, 0.08, 'square'); } }
-    if (S.pick >= 1) { release('run'); return; } if (S.t <= 0) { release('time'); return; }
-    ctx.showPrompt('E = bail $' + bailSum().toLocaleString('en-US') + '  ·  H daba kar tala kholo ' + Math.round(S.pick * 100) + '%' + (near < 6.5 ? ' (GUARD PAAS HAI!)' : '') + '  ·  ' + Math.ceil(S.t) + 's');
+  /* ---------- visiting room: a glass wall, your side and the other side ---------- */
+  const VX = 2600 + (ctx.HOUSES.length) * 60, vroom = new T.Group(); vroom.name = 'visit-room';
+  const visit = { pub: true, id: 'visit', name: 'PRISON GATE · MULAKAT', out: [309, 76.5], outFace: -PI / 2, ox: VX, oz: 0, objs: [], items: [], hw: 8, hd: 5.4, exit: [VX, 4.4] };
+  at(VX, 0); flat('plaster', -8, -5.5, 8, 5.5, 0, '#8d9490'); for (const s of [-1, 1]) { bx('plaster', 0, 1.9, s * 5.6, 16.4, 3.8, 0.2, '#cfd1c6'); bx('plaster', s * 8.1, 1.9, 0, 0.2, 3.8, 11.4, '#cfd1c6'); bx('paint', 0, 0.6, s * 5.48, 16, 1.2, 0.04, '#4d7f93'); bx('paint', s * 7.98, 0.6, 0, 0.04, 1.2, 11, '#4d7f93'); } bx('plaster', 0, 3.85, 0, 16.4, 0.1, 11.4, '#b9bbb2'); for (const u of [-4, 0, 4]) bx('glow', u, 3.76, 0, 2.2, 0.06, 0.5, '#f1f6ef');
+  bx('wood', 0, 0.5, 0, 16, 1, 0.5, '#5c6b73'); bx('metal', 0, 1.02, 0, 16, 0.06, 1, '#c3c9cc'); bx('metal', 0, 2.72, 0, 16, 0.1, 0.1, '#3c464e'); bx('plaster', 0, 3.3, 0, 16, 1.1, 0.16, '#cfd1c6');
+  for (let i = 0; i < 5; i++) { const u = -6.4 + i * 3.2; for (const s of [-1, 1]) { tube('metal', [u, 0, s * 1.3], [u, 0.48, s * 1.3], 0.05, 0.05, '#3c464e', 6); tube('paint', [u, 0.48, s * 1.3], [u, 0.56, s * 1.3], 0.24, 0.24, '#2f5d7a', 12, true); bx('metal', u + 0.75, 1.55, s * 0.12, 0.16, 0.42, 0.08, '#15181b'); bx('metal', u + 0.75, 1.55, s * 0.2, 0.07, 0.3, 0.07, '#39424a'); } if (i) bx('plaster', u - 1.6, 1.85, 0, 0.08, 1.7, 1.1, '#8fa3ab'); } flush(vroom);
+  { const g = new T.Mesh(new T.PlaneGeometry(16, 1.66), new T.MeshStandardMaterial({ color: 0xbfe4f0, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.4, side: T.DoubleSide, depthWrite: false })); g.position.set(VX, 1.88, 0); vroom.add(g); }
+  board(vroom, [['MULAKAT', 0.5], ['Waqt: 1 minute · Haath sheeshe se door', 0.24]], '#23433b', '#f2e8c8', VX, 3.3, 0.1, 5, 0.9); board(vroom, [['MULAKAT', 0.5], ['Police sun rahi hai', 0.24]], '#23433b', '#f2e8c8', VX, 3.3, -0.1, 5, 0.9, PI); scene.add(vroom);
+  solid(VX, 0, 16, 0.9, 3.8); for (const s of [-1, 1]) { solid(VX, s * 5.6, 16.4, 0.3, 4); solid(VX + s * 8.1, 0, 0.3, 11.4, 4); } visit.inMarker = ctx.makeMarker(0x5fdc7a); ctx.setMarker(visit.inMarker, VX, 4.4, 0.4); visit.marker = ctx.makeMarker(0x6fb4ff); ctx.setMarker(visit.marker, visit.out[0], visit.out[1], 0.45); ctx.HOUSES.push(visit);
+
+  /* ---------- the big gate: shut, it slides open only for important guests ---------- */
+  const gate = new T.Group(); gate.name = 'prison-gate'; at(0, 0); bars(0, -4.7, 0, 4.7, 0.1, 4.2, '#3f464b'); for (const y of [0.3, 1.5, 2.9, 4.2]) bx('metal', 0, y, 0, 0.14, 0.16, 9.5, '#39424a'); bx('metal', 0, 2, 0, 0.1, 1.2, 3.4, '#5d7486'); flush(gate); gate.position.set(318, 0, 74); scene.add(gate); let gateOpen = 0, gateWant = 0;
+  ctx.addCollider(318, 74, 0.5, 9.4, 4.3); const gateC = ctx.colliders[ctx.colliders.length - 1], gateX = [gateC.minX, gateC.maxX];
+  board(gate, [['BAND', 0.5], ['Mulakat: guard se baat karo', 0.26]], '#7a2018', '#ffffff', -0.09, 2, 0, 3.2, 1.1, -PI / 2);
+  const pole = new T.Group(); at(0, 0); for (let i = 0; i < 9; i++) tube('paint', [0, 0, -i], [0, 0, -i - 1], 0.07, 0.07, i % 2 ? '#ffffff' : '#c9302a', 8, i === 8); bx('metal', 0, 0, 0.5, 0.3, 0.4, 0.7, '#39424a'); flush(pole); pole.position.set(313, 1.1, 79.4); scene.add(pole); ctx.addCollider(313, 74.6, 0.3, 9.2, 1.2); const poleC = ctx.colliders[ctx.colliders.length - 1], poleX = [poleC.minX, poleC.maxX];
+  // the weak spot in the yard wall and the chalk mark
+  const weak = new T.Group(), WK = [319.9, 102.5]; at(0, 0); for (let i = 0; i < 9; i++) bx('stone', 0.34, 0.25 + (i % 3) * 0.42, -0.7 + ((i / 3) | 0) * 0.66 + (i % 2) * 0.1, 0.1, 0.36, 0.6, i & 1 ? '#8a8378' : '#9b9488'); for (let i = 0; i < 5; i++) bx('wood', 1.4, 0.35 + (i > 2 ? 0.7 : 0), -2 + (i % 3) * 0.75, 0.7, 0.65, 0.7, '#8a6540'); flush(weak); weak.position.set(318, 0, WK[1]); scene.add(weak); solid(319.5, WK[1] - 1.3, 0.8, 2.3, 1.3);
+
+  /* ---------- custody: first the lockup at the police station, then the state prison ---------- */
+  const S = { on: false, place: '', open: 1, t: 0, ph: 0, pick: 0, how: '', tok: 3, taar: false, cutter: false, loose: false, chase: false, fled: false, act: null, guest: null, visitor: null, tries: 0 }, crew = [];
+  let guard = null, warned = 0, seeT = 0, sirenT = 0, chaseT = 0, grab = 0, nap = 0;
+  const LOCKUP = 45, SENTENCE = 240, PHASE = { cell: 32, block: 50, yard: 80 }, F2 = () => { const P = ctx.P(); return [P.pos.x, P.pos.z]; };
+  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s;z-index:12'; document.body.appendChild(veil); const fade = () => { veil.style.transition = 'none'; veil.style.opacity = 1; setTimeout(() => { veil.style.transition = 'opacity .6s'; veil.style.opacity = 0; }, 120); };
+  const tell = (who, lines) => { if (ctx.bol && ctx.bol.tell) ctx.bol.tell(who, lines); };
+  const set = (x, z, f) => { const P = ctx.P(); P.pos.set(x, 0, z); P.y = 0; P.vy = 0; P.face = f; ctx.setCam(f, 0.12); P.human.rotation.set(0, f, 0); };
+  const cops2 = () => S.place === 'yard' || !ctx.curHouse() ? prison.crew : ctx.curHouse() === st ? cops : ctx.curHouse() === visit ? vis : crew, isCop = (p) => /guard|officer/i.test(p.name || ''), live = (l) => l.filter((p) => isCop(p) && p.state !== 'down' && ctx.peds.includes(p));
+  const nearCop = (r = 99) => { const [x, z] = F2(); let b = null, d = r; for (const p of live(cops2())) { const q = Math.hypot(p.pos.x - x, p.pos.z - z); if (q < d && Math.abs(p.pos.y - (ctx.P().y || 0)) < 2.5) { d = q; b = p; } } return b; };
+  const sees = (p, r) => { const [x, z] = F2(), dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); return d < 1.8 || d < r && (dx * Math.sin(p.h.rotation.y) + dz * Math.cos(p.h.rotation.y)) / d > 0.25; };
+  const bailSum = () => Math.min(ctx.P().money, Math.max(100, Math.round(ctx.P().money * (S.place === 'station' ? 0.1 : 0.25))));
+  const shutDoor = (c, X, v) => { c.minX = v ? X[0] : 1e6; c.maxX = v ? X[1] : 1e6; };
+  function calm() { S.chase = false; grab = chaseT = 0; for (const l of [crew, cops, prison.crew, vis]) for (const p of l) { p.chase = false; p.stuck = 0; } }
+  function book(place, t) { calm(); S.act = null; Object.assign(S, { on: true, place, t, pick: 0, how: '', loose: false, open: 0 }); ctx.P().weapon = 'fist'; ctx.clearWanted(); }
+  // 1. the lockup
+  function arrest() { if (S.fled) { lock(); return; } ctx.enterHouse(st); book('station', LOCKUP); S.tries = 0; set(st.ox + 8.4, -1, -PI / 2); ctx.banner('THANA · LOCKUP', 'E = zamanat · ' + LOCKUP + ' second baad azaad · H = tala kholo (police dekh legi!)', '#6fb4ff', 5); setTimeout(() => tell(cops[0] || null, [['n', 'Pehli baar hai, is liye thane mein ho. Bhaage to seedha bari jail.', 'पहली बार है, इस लिए थाने में हो। भागे तो सीधा बड़ी जेल।'], ['h', 'Chai milegi yahan?', 'चाय मिलेगी यहाँ?'], ['n', 'Chup chaap baitho.', 'चुप चाप बैठो।']]), 900); }
+  // 2. the state prison
+  function lock(why) { fade(); ctx.enterHouse(jail); book('cell', SENTENCE); S.ph = PHASE.cell; S.tok = 3; S.taar = S.cutter = false; S.guest = null; S.visitor = null; set(OX - 7.4, zc(MY) + 0.4, PI / 2); hide(); ctx.banner('STATE PRISON', why || 'Din: cell → hall → kasrat ka maidan. Saza ' + Math.round(SENTENCE / 60) + ' minute', '#ff8a2a', 5); ctx.bol && ctx.bol.jail('in'); }
+  function goCell(msg) { fade(); if (ctx.curHouse() !== jail) ctx.enterHouse(jail); S.place = 'cell'; S.ph = PHASE.cell; S.pick = 0; S.loose = false; S.open = 0; S.act = null; calm(); set(OX - 7.4, zc(MY) + 0.4, PI / 2); ctx.P().weapon = 'fist'; if (msg) ctx.toast(msg, 4); }
+  function goBlock() { S.place = 'block'; S.ph = PHASE.block; ctx.tone(160, 0.4, 0.3, 'square', 90); ctx.banner('HALL KHUL GAYA', 'Ludo · khana · safai · sauda. ' + PHASE.block + ' second', '#5fdc7a', 3); }
+  function goYard() { fade(); ctx.leaveRoom(); S.place = 'yard'; S.ph = PHASE.yard; S.act = null; set(370, 84, -PI / 2); ctx.P().weapon = 'fist'; ctx.banner('KASRAT KA WAQT', 'Weights · basketball. Bhaagna hai to yehi mauqa hai!', '#5fdc7a', 4); }
+  function solitary() { S.t = Math.min(400, S.t + 45); S.taar = S.cutter = false; S.tries++; hide(); goCell('Pakre gaye! Cheezein zabt, saza +45 second'); tell(guard, [['n', 'Phir se? Is baar main khud pehra doonga.', 'फिर से? इस बार मैं ख़ुद पहरा दूँगा।'], ['h', 'Main to hawa khane nikla tha.', 'मैं तो हवा खाने निकला था।']]); }
+  function free(how) { // the doors are open for you
+    S.how = how; S.on = false; S.loose = false; S.guest = null; calm(); ctx.tone(160, 0.4, 0.3, 'square', 90); ctx.bol && ctx.bol.jail(how === 'bail' ? 'bail' : 'time'); S.fled = false;
+    if (S.place === 'yard' || S.place === 'visit') { ctx.leaveRoom(); S.place = ''; S.how = ''; fade(); set(310, 74, -PI / 2); ctx.toast('Azaad! Ab shareef ban kar rehna.', 4); } else ctx.toast('Tum azaad ho. Hare darwaze se bahar jao', 5);
   }
-  return { update, lock, bail, left, jail, station: st, state: S, crew, cops, get on() { return S.on; }, get guard() { return guard; } };
+  function run(x, z) { calm(); ctx.leaveRoom(); Object.assign(S, { on: false, place: '', how: '', loose: false, guest: null, fled: true, act: null }); fade(); set(x, z, -PI / 2); ctx.addHeat(9); ctx.banner('JAIL SE FARAAR', 'Police peeche hai. Pakre gaye to seedha bari jail!', '#ff4d4d', 4); ctx.bol && ctx.bol.jail('run'); }
+  function bail() { const c = bailSum(); ctx.addMoney(-c); ctx.toast((S.place === 'station' ? 'Zamanat: -$' : 'Vakeel ki fees: -$') + c.toLocaleString('en-US'), 3); free('bail'); }
+  function left(h) { if (h === visit) { S.visitor = null; set(309, 76.5, -PI / 2); return; } if (h === st && S.place === 'station') { const on = S.on || S.loose; S.place = ''; S.how = ''; S.on = false; if (on) { calm(); S.fled = true; ctx.addHeat(6); ctx.banner('THANE SE FARAAR', 'Ab pakre gaye to bari jail!', '#ff4d4d', 4); } return; } if (h !== jail) return; S.on = false; S.how = ''; S.place = ''; set(310, 74, -PI / 2); ctx.toast('Azaad! Ab shareef ban kar rehna.', 4); }
+  function revive() { if (!S.on) return false; const P = ctx.P(); P.health = 60; P.human.rotation.set(0, 0, 0); if (S.place === 'station') { ctx.enterHouse(st); set(st.ox + 8.4, -1, -PI / 2); S.open = 0; S.loose = false; calm(); } else goCell('Jail ke doctor ne patti kar di'); return true; }
+
+  /* ---------- guards who react ---------- */
+  const SHOUT = { fight: ['Oye! Laraai band karo! Pakro ise!', 'ओए! लड़ाई बंद करो! पकड़ो इसे!'], flee: ['Ruk ja! Qaidi bhaag raha hai!', 'रुक जा! क़ैदी भाग रहा है!'], tres: ['Yahan andar kaise aaye? Haath upar!', 'यहाँ अंदर कैसे आए? हाथ ऊपर!'], crime: ['Mulzim andar hai! Gate band karo!', 'मुल्ज़िम अंदर है! गेट बंद करो!'] };
+  function alarm(why) { if (S.chase) return; const l = live(cops2()); if (!l.length) return; S.chase = true; chaseT = grab = 0; S.why = why; const [x, z] = F2(); l.sort((a, b) => Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z)); l.slice(0, 8).forEach((p) => { p.chase = true; p.stuck = 0; }); gateWant = 0; if (vip) vip.hold = 0; ctx.banner('ALARM!', why === 'fight' ? 'Guards aa rahe hain' : why === 'tres' || why === 'crime' ? 'Jail ki police peeche hai' : 'Wapas jao ya bhaago!', '#ff4d4d', 2.5); tell(l[0], [['n', ...SHOUT[why]]]); }
+  function caught() {
+    const where = ctx.curHouse(); calm(); ctx.tone(300, 0.2, 0.3, 'square', 120);
+    if (S.on && S.place === 'station') { S.fled = false; lock('Thane se bhaagne ki koshish ki, ab bari jail!'); return; }
+    if (S.on) { solitary(); return; } if (where === st || where === visit) { S.visitor = null; arrest(); return; } ctx.cuff();
+  }
+  function hunt(dt) {
+    sirenT -= dt; if (sirenT <= 0) { sirenT = 0.9; ctx.tone(620, 0.4, 0.12, 'sawtooth', 900); } chaseT += dt; const P = ctx.P(), [x, z] = F2(); let close = false, any = false;
+    for (const p of cops2()) { if (!p.chase || p.state === 'down') continue; any = true; p.state = 'post'; const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1; p.h.rotation.y = Math.atan2(dx, dz); if (d > 1.05) { const sp = (chaseT > 14 ? 9 : 5.6) * dt, ox = p.pos.x, oz = p.pos.z; p.pos.x += dx / d * sp; p.pos.z += dz / d * sp; if (!(p.stuck > 1.2)) ctx.collide(p.pos, 0.35); const mv = Math.hypot(p.pos.x - ox, p.pos.z - oz); p.stuck = mv < sp * 0.45 ? (p.stuck || 0) + dt : Math.max(0, (p.stuck || 0) - dt * 0.5); p.pos.y += ((P.y > 1.5 ? 0 : P.y) - p.pos.y) * Math.min(1, dt * 4); p.phase += dt * 12; ctx.animateHuman(p.h, p.phase, 1); } else ctx.animateHuman(p.h, 0, 0); if (d < 1.5 && Math.abs(P.y - p.pos.y) < 1.6) close = true; }
+    grab = close ? grab + dt : Math.max(0, grab - dt); if (grab > 0.55) { caught(); return; } if (!any || chaseT > 60) calm();
+  }
+  function crimes() { for (const p of cops2()) if (p.state === 'down' && !p.seen) { p.seen = true; const [x, z] = F2(); if (Math.hypot(p.pos.x - x, p.pos.z - z) < 7) alarm('fight'); } }
+
+  /* ---------- things to do ---------- */
+  const SPOT = { block: [['LUDO', 0, -9, 'Ludo khelo (1 token)'], ['SAUDA', 0, -4.5, 'Chacha Karim se sauda karo'], ['KHANA', 0, 0, 'Daal roti khao'], ['SAFAI', -2.6, 5.4, 'Farsh saaf karo: saza -12 s, +1 token']], yard: [['WEIGHTS', 377, 92, 'Weights uthao: sehat aur stamina'], ['BASKET', 343, 92.5, 'Basketball: 3 throw, har basket +1 token'], ['DAUR', 352, 100, 'Push-ups: saza -8 s']] };
+  const tagG = new T.Group(), tags = {}; scene.add(tagG); for (const pl in SPOT) for (const s of SPOT[pl]) { const m = ctx.makeMarker(0xffc23a); const x = pl === 'block' ? OX + s[1] + (s[1] ? 0 : 1.75) : s[1]; s.x = x; s.z = s[2]; ctx.setMarker(m, x, s[2], 0.28); m.visible = false; tags[s[0]] = m; }
+  const tool = new T.Mesh(new T.TorusKnotGeometry(0.12, 0.035, 40, 6), new T.MeshStandardMaterial({ color: 0xd8dde0, emissive: 0x6fd0ff, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.25 })); tool.visible = false; scene.add(tool); let toolAt = null;
+  const HIDE = { taar: [[3.9, -12.9], [-3.9, 12.6], [3.4, 4.2], [-3.8, -12.9]], cutter: [[346, 47], [388, 24], [330, 117], [394, 112], [336, 24]] };
+  function hide() { const a = HIDE.taar[Math.random() * 4 | 0]; toolAt = { taar: [OX + a[0], a[1]], cutter: HIDE.cutter[Math.random() * 5 | 0] }; }
+  const ball3 = new T.Mesh(new T.SphereGeometry(0.13, 14, 10), new T.MeshStandardMaterial({ color: 0xd8702a, roughness: 0.8 })), bar3 = new T.Group(); { const m = new T.MeshStandardMaterial({ color: 0x2a2e33, metalness: 0.6, roughness: 0.4 }), r = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1.7, 8), m); r.rotation.z = PI / 2; bar3.add(r); for (const s of [-0.75, 0.75]) { const d = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.09, 16), m); d.rotation.z = PI / 2; d.position.x = s; bar3.add(d); } } ball3.visible = bar3.visible = false; scene.add(ball3, bar3); let fly = null;
+  function start(name) {
+    const P = ctx.P(); if (name === 'SAUDA') { ctx.panel({ id: 'jail', page: 'trade', name: 'CHACHA KARIM KA SAUDA' }); return; } if (name === 'LUDO') { ctx.panel({ id: 'jail', page: 'ludo', name: 'LUDO KI BAAZI' }); return; }
+    if (name === 'BASKET') { S.act = { n: name, t: 0, left: 3, hit: 0 }; P.face = PI; ctx.setCam(PI, 0.05); return; }
+    const d = { WEIGHTS: 6, DAUR: 6, KHANA: 3, SAFAI: 6 }[name]; S.act = { n: name, t: 0, d };
+  }
+  function done(n) { const P = ctx.P(); if (n === 'WEIGHTS') { P.health = 100; ctx.train(); ctx.toast('Sehat 100 · stamina barh gaya', 2.5); } if (n === 'DAUR') { S.t -= 8; ctx.train(); ctx.toast('Saza -8 second', 2); } if (n === 'KHANA') { P.health = Math.min(100, P.health + 40); ctx.toast('Daal mein daal mil gayi! Sehat +40', 2.5); } if (n === 'SAFAI') { S.t -= 12; S.tok++; ctx.toast('Shabash! Saza -12 second, +1 token', 2.5); } }
+  function play(dt) {
+    const a = S.act, P = ctx.P(), k = ctx.keys; a.t += dt; const s = SPOT[S.place] && SPOT[S.place].find((q) => q[0] === a.n); if (!s || Math.hypot(P.pos.x - s.x, P.pos.z - s.z) > 2.6) { S.act = null; bar3.visible = false; return; }
+    if (a.n === 'BASKET') { const m = 0.5 + Math.sin(a.t * 4.2) * 0.5; a.m = m; const n = Math.round(m * 16); ctx.showPrompt('🏀 ' + '▁'.repeat(n) + '●' + '▁'.repeat(16 - n) + '  E = phenko jab ● beech mein ho  ·  ' + a.hit + ' basket, ' + a.left + ' baqi'); return; }
+    if (a.n === 'WEIGHTS') { bar3.visible = true; bar3.position.set(P.pos.x + Math.sin(P.face) * 0.25, 1.25 + Math.abs(Math.sin(a.t * 2.2)) * 0.95, P.pos.z + Math.cos(P.face) * 0.25); bar3.rotation.y = P.face; }
+    if (k.KeyW || k.KeyS) { S.act = null; bar3.visible = false; return; } ctx.showPrompt(a.n + ' · ' + '█'.repeat(Math.round(a.t / a.d * 12)) + '░'.repeat(Math.max(0, 12 - Math.round(a.t / a.d * 12)))); if (a.t >= a.d) { S.act = null; bar3.visible = false; done(a.n); }
+  }
+  function shoot() { const a = S.act, P = ctx.P(), ok = Math.abs(a.m - 0.5) < 0.17; fly = { t: 0, a: [P.pos.x, 2, P.pos.z], b: ok ? [343, 3.1, 87.35] : [343 + (a.m - 0.5) * 2.4, 3.2, 87], ok }; a.left--; if (ok) { a.hit++; S.tok++; } setTimeout(() => ctx.toast(ok ? 'BASKET! +1 token' : 'Nishana chook gaya', 1.4), 800); if (a.left <= 0) S.act = null; }
+  // rows of the panel: trade, ludo, the gate, the calls
+  function shop(s, row) {
+    if (s.id !== 'jail') return false; const P = ctx.P();
+    if (s.page === 'trade') { row('Lohe ki taar (4 token)', S.taar ? 'Tumhare paas hai' : 'Cell ka tala khol sakti hai. Tumhare paas ' + S.tok + ' token', 0, () => { S.tok -= 4; S.taar = true; ctx.toast('Taar mil gayi! Cell mein H daba kar tala kholo', 3); }, S.taar ? 'HAI' : S.tok < 4 ? 'TOKEN KAM' : '', 'LE LO'); row('Plier (5 token)', S.cutter ? 'Tumhare paas hai' : 'Maidan ki kamzor deewar par kaam aata hai', 0, () => { S.tok -= 5; S.cutter = true; ctx.toast('Plier mil gaya! Maidan mein laal nishan dhoondo', 3); }, S.cutter ? 'HAI' : S.tok < 5 ? 'TOKEN KAM' : '', 'LE LO'); row('Guard ka raaz (1 token)', 'Darwaze wala guard kab sota hai?', 0, () => { S.tok--; ctx.toast('Chacha: "Darwaze wala guard har thori der baad oonghta hai. Zzz dekho, tab niklo."', 5); }, S.tok < 1 ? 'TOKEN KAM' : '', 'POOCHO'); return true; }
+    if (s.page === 'ludo') { row('1 token ki baazi', 'Dono paansa phenkte hain, bara number jeetta hai. Tumhare paas ' + S.tok + ' token' + (s.last ? ' · ' + s.last : ''), 0, () => { const a = 1 + Math.random() * 6 | 0, b = 1 + Math.random() * 6 | 0; S.tok += a > b ? 1 : a < b ? -1 : 0; s.last = 'Tum ' + a + ', wo ' + b + (a > b ? ': JEET!' : a < b ? ': haar' : ': barabar'); }, S.tok < 1 ? 'TOKEN KHATAM' : '', 'PHENKO'); return true; }
+    if (s.page === 'gate') { const ask = (t, d, fn) => row(t, d, 0, () => { ctx.closePanel(); fn(); }, '', 'BOLO'); const g = gateMan();
+      ask('"Mulakat ke liye aaya hoon"', 'Talashi hogi, phir mulakat wale kamre mein le jayenge', () => { S.visitor = 1; fade(); P.weapon = 'fist'; ctx.enterHouse(visit); set(VX, 1.6, PI); ctx.banner('MULAKAT', 'T = baat karo · hare nishan par E = bahar', '#6fb4ff', 4); });
+      ask('"Khana dene aaya hoon"', 'Tiffin guard ko de do', () => { ctx.addMoney(20); tell(g, [['n', 'Biryani? Andar main khud pohncha doonga. Mera matlab, qaidi ko.', 'बिरयानी? अंदर मैं ख़ुद पहुँचा दूँगा। मेरा मतलब, क़ैदी को।'], ['h', 'Aadhi to tum kha jaoge!', 'आधी तो तुम खा जाओगे!']]); });
+      ask('"Main bara afsar hoon"', 'Jhoot bolo aur dekho', () => tell(g, [['n', 'Afsar sahab paidal? Card dikhao. Nahi hai? To phir niklo.', 'अफ़सर साहब पैदल? कार्ड दिखाओ। नहीं है? तो फिर निकलो।'], ['h', 'Card dhobi ke paas hai.', 'कार्ड धोबी के पास है।']]));
+      ask('"Bas dekhne aaya tha"', 'Wapas jao', () => tell(g, [['n', 'Ye chiriya ghar nahi hai. Aage barho.', 'ये चिड़ियाघर नहीं है। आगे बढ़ो।']])); return true; }
+    return false;
+  }
+  const gateMan = () => { let b = null, d = 40; for (const p of live(prison.crew)) { const q = Math.hypot(p.pos.x - 314, p.pos.z - 78); if (q < d) { d = q; b = p; } } return b; };
+  function door2(h) { // E at one of our doors, asked by the game before going in
+    if (h === jail) { if (!S.on) ctx.toast('Ye darwaza qaidiyon ke liye hai. Mulakat gate se hoti hai', 3); return true; } if (h !== visit) return false; const g = gateMan(); ctx.panel({ id: 'jail', page: 'gate', name: 'GUARD: KIS LIYE AAYE HO?' }); tell(g, [['n', 'Ruko! Kaun ho, aur kis liye aaye ho?', 'रुको! कौन हो, और किस लिए आए हो?']]); return true;
+  }
+
+  /* ---------- a friend comes to see you ---------- */
+  const vis = []; let friend = null;
+  function invite(k, name) { if (!S.on || S.place === 'station') { return S.place === 'station' ? 'Thane mein mulakat nahi hoti. Zamanat kara lo!' : null; } if (S.guest) return 'Main raaste mein hoon, sabar karo!'; S.guest = { k, name, t: 12 }; return 'Main abhi jail aata hoon milne. Guard tumhein bula lega.'; }
+  function toVisit() { const g = S.guest; fade(); if (ctx.curHouse() !== visit) { ctx.leaveRoom(); ctx.enterHouse(visit); } S.place = 'visit'; S.ph = 60; S.act = null; set(VX, -1.6, 0); S.visitor = null; ctx.banner('MULAKATI: ' + g.name.toUpperCase(), 'T = baat karo · E = wapas cell', '#6fb4ff', 4); }
+  function visitors(inV) { if (!inV) { if (vis.length) { clear(vis); friend = null; } return; } if (vis.length) return; const g = S.place === 'visit' && S.guest;
+    person(vis, 'cop1', VX - 6.9, g ? -4 : 4, g ? 0.6 : 2.4, 'guard'); person(vis, 'cop0', VX + 6.9, g ? 4 : -4, g ? 3.6 : -0.6, 'guard');
+    if (g) { const h = ctx.heroLook(g.k), p = person(vis, h.rb || 'm01', VX, 1.55, PI, null, null, g.name, h); p.persona = g.k; friend = p; } else { friend = person(vis, 'inm0', VX, -1.55, 0, null, null, ['Raju', 'Babloo', 'Salim'][Math.random() * 3 | 0]); friend.persona = 'inmate'; person(vis, 'inf0', VX - 3.2, -1.55, 0, 'talk'); } }
+
+  /* ---------- important guests: a black car, the gate opens for it ---------- */
+  let vip = null, vipT = 25; const VPATH = [[298.5, 34], [299.5, 66], [306, 73.5], [326, 74], [340, 75], [345, 79], [340, 83], [330, 79], [306, 75.5], [298.5, 86], [298.5, 120]];
+  function vipCar(dt, near) {
+    if (!near) { if (vip) { ctx.removeVehicle(vip.v); vip = null; } gateWant = 0; vipT = Math.min(vipT, 25); return; }
+    if (!vip) { vipT -= dt; if (vipT > 0 || S.chase) return; vipT = 80; const v = ctx.createVehicle('suv', 0x08090b, 298.5, 34, 0, 'tour'); v.driverMesh.visible = true; vip = { v, i: 1, hold: 0, sp: 0 }; ctx.toast('Siren... koi bara afsar jail aa raha hai. Gate khulega!', 3); }
+    const v = vip.v; if (!v.alive || v.role !== 'tour' || !ctx.vehicles.includes(v)) { vip = null; gateWant = 0; return; } const t = VPATH[vip.i]; if (!t) { ctx.removeVehicle(v); vip = null; gateWant = 0; return; } const dx = t[0] - v.pos.x, dz = t[1] - v.pos.z, d = Math.hypot(dx, dz);
+    gateWant = (vip.i === 2 || vip.i === 3 || vip.i >= 7 && vip.i <= 8) && !S.chase ? 1 : 0; if (vip.hold > 0) { vip.hold -= dt; v.vel.set(0, 0, 0); if (vip.hold <= 0) vip.i++; return; }
+    if (d < 2.2) { if (vip.i === 4) { vip.hold = 16; return; } vip.i++; return; } const turn = Math.atan2(Math.sin(Math.atan2(dx, dz) - v.heading), Math.cos(Math.atan2(dx, dz) - v.heading)); let want = Math.min(9, 2.4 + d * 0.5) * Math.max(0.3, 1 - Math.abs(turn)); const P = ctx.P(), q = P.car ? P.car.pos : P.pos, ax = q.x - v.pos.x, az = q.z - v.pos.z, f = ax * Math.sin(v.heading) + az * Math.cos(v.heading); if (f > 0 && f < 7 && Math.abs(ax * Math.cos(v.heading) - az * Math.sin(v.heading)) < 2) want = 0; if (gateOpen < 0.8 && (vip.i === 3 && v.pos.x > 306 && v.pos.x < 317 || vip.i === 8 && v.pos.x > 319 && v.pos.x < 329)) want = 0;
+    vip.sp += Math.max(-14 * dt, Math.min(5 * dt, want - vip.sp)); v.heading += Math.max(-1, Math.min(1, turn * 2.6)) * Math.min(1.9, vip.sp * 0.5) * dt; v.steer = Math.max(-0.5, Math.min(0.5, turn)); v.vel.set(Math.sin(v.heading) * vip.sp, 0, Math.cos(v.heading) * vip.sp); v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt;
+  }
+
+  /* ---------- E ---------- */
+  function key() {
+    if (S.chase) return true; if (S.act) { if (S.act.n === 'BASKET') shoot(); return true; } const P = ctx.P();
+    if (S.place === 'visit') { S.guest = null; goCell('Mulakat khatam. Guard tumhein cell le aaya'); return true; }
+    if (S.place === 'station') { if (!S.loose) bail(); else if (Math.hypot(P.pos.x - st.exit[0], P.pos.z - st.exit[1]) < 2.4) return false; return true; }
+    if (S.place === 'cell') { if (S.loose && Math.hypot(P.pos.x - OX, P.pos.z - 12.4) < 2.4) { run(302, 96); return true; } if (!S.loose) bail(); return true; }
+    const s = (SPOT[S.place] || []).find((q) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 2.1); if (s) start(s[0]); return true;
+  }
+
+  const c = new T.Vector3(); let inS = false, fullJ = false, fullS = false, dozer = null, sopen = 1, backT = 0;
+  function update(dt) {
+    ctx.camera.getWorldPosition(c); const h = ctx.curHouse(), P = ctx.P(), inJ = h === jail, inV = h === visit, near = !h && Math.hypot(c.x - 318, c.z - 74) < 140; room.visible = door.visible = inJ; vroom.visible = inV; pr.visible = sdoor.visible = h === st && !!st; ext.visible = gate.visible = pole.visible = weak.visible = !h && Math.hypot(c.x - 364, c.z - 71) < 330; front.visible = !h && Math.hypot(c.x - px, c.z - pz) < 280;
+    if (inJ && !crew.length) { guard = person(crew, 'cop0', OX - 2.4, -11, 0, null, [[OX - 2.8, -11.5], [OX - 2.8, 9], [OX + 2.8, 9], [OX + 2.8, -8]]); fullJ = false; }
+    if (inJ && !fullJ && ready()) { fullJ = true; dozer = person(crew, 'cop1', OX + 2.6, 11.4, -PI / 2, 'guard'); for (const s of [-1, 1]) { const g = person(crew, s < 0 ? 'cop0' : 'cop1', OX + s * 5.4, -6 * s, 0, null, [[OX + s * 5.4, -13], [OX + s * 5.4, 9.6]]); g.pos.y = 3.6; } person(crew, 'cop2', OX - 3.6, 11.6, 2.6, 'guard'); person(crew, 'cop1', OX + 4, -3, -PI / 2, null, [[OX + 3.9, -6], [OX + 3.9, 7.5]]);
+      const k = person(crew, 'inm0', OX - 0.6, -5.7, 0, 'talk', null, 'Chacha Karim'); k.persona = 'inmate'; person(crew, 'inm0', OX + 0.7, -3.3, PI, 'talk'); person(crew, 'inf0', OX + 7.2, zc(5), -PI / 2, 'talk'); person(crew, 'inm0', OX + 7, zc(4) + 0.4, -PI / 2, null); person(crew, 'inm0', OX - 7, zc(3), PI / 2, 'talk'); person(crew, 'inf0', OX + 7.1, zc(1), -PI / 2, 'phone'); }
+    if (!inJ && crew.length) { clear(crew); guard = dozer = null; } patrol(crew, dt); for (const p of crew) if (p.pos.y > 3) p.h.position.y = p.pos.y;
+    const inP = !!st && h === st; if (!inP) fullS = false; if (inP && !fullS && ready()) { fullS = true; DESK.forEach(([x, z, f, k], i) => person(cops, i === 1 ? 'cop2' : 'cop' + (i % 2), st.ox + x, z, f, k, null, 'Officer ' + ['Asad', 'Nadia', 'Kamal', 'Rehan'][i])); person(cops, 'cop1', st.ox + 2.6, 5.6, PI, 'guard', null, 'Officer Tariq'); person(cops, 'cop0', st.ox + 3.4, -1, 0, null, [[st.ox + 3.6, -6], [st.ox + 3.6, 3.4]], 'Officer Junaid'); person(cops, 'inm0', st.ox + 6.6, -5, -PI / 2, 'talk'); person(cops, 'inf0', st.ox + 9, -6.2, 0, null); } if (!inP && inS) clear(cops); inS = inP; if (inP) patrol(cops, dt);
+    visitors(inV);
+    // doors and the gate
+    S.open += ((S.on && S.place === 'cell' && !S.loose ? 0 : 1) - S.open) * Math.min(1, dt * 4); door.position.set(OX - 6 + (S.open > 0.02 ? 0.09 : 0), 0, zc(MY) + 0.9 - S.open * 1.08); shutDoor(doorC, doorX, S.on && S.place === 'cell' && !S.loose);
+    const lockS = S.on && S.place === 'station' && !S.loose; sopen += ((lockS ? 0 : 1) - sopen) * Math.min(1, dt * 4); if (st) sdoor.position.set(st.ox + 5.4 + (sopen > 0.02 ? -0.1 : 0), 0, sopen * -1.2); shutDoor(sdoorC, sdoorX, lockS);
+    gateOpen += (gateWant - gateOpen) * Math.min(1, dt * 1.8); gate.position.z = 74 - gateOpen * 9.3; shutDoor(gateC, gateX, gateOpen < 0.75); pole.rotation.x = gateOpen * 1.4; shutDoor(poleC, poleX, gateOpen < 0.75); vipCar(dt, near && !h);
+    for (const pl in SPOT) for (const s of SPOT[pl]) { const m = tags[s[0]]; m.visible = S.on && S.place === pl && !S.chase; if (m.visible) m.userData.arrow.rotation.y += dt * 2; }
+    if (fly) { fly.t += dt / 0.8; const t = Math.min(1, fly.t); ball3.visible = true; ball3.position.set(fly.a[0] + (fly.b[0] - fly.a[0]) * t, fly.a[1] + (fly.b[1] - fly.a[1]) * t + Math.sin(PI * t) * 2.2 - (fly.t > 1 ? (fly.t - 1) * 3 : 0), fly.a[2] + (fly.b[2] - fly.a[2]) * t); if (fly.t > 1.9) { fly = null; ball3.visible = false; } }
+    const inYard = !h && P.pos.x > 319.2 && P.pos.x < 410 && P.pos.z > 12.5 && P.pos.z < 129.5;
+    for (const p of prison.crew) p.h.visible = Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 75;
+    if (inS || inYard || inJ || inV) crimes(); if (S.chase) { const ok = S.on || inS || inV || inYard || !h && Math.hypot(P.pos.x - 364, P.pos.z - 71) < 110; if (!ok) calm(); else hunt(dt); }
+    tool.visible = false; warned -= dt;
+    if (!S.on) { // free people who walk in without asking
+      if (inYard && !P.heli && P.y < 9 && !S.chase) { seeT += dt; if (ctx.wanted() > 0) alarm('crime'); else if (seeT > 1.6 && nearCop(40)) alarm('tres'); } else seeT = 0; return;
+    }
+    ctx.clearWanted(); S.t -= dt; if (!S.chase) S.ph -= dt; if (S.guest && S.place !== 'visit' && !S.chase && !S.loose) { const g = S.guest; g.t -= dt; if (g.t <= 1.8 && !g.said) { g.said = true; tell(nearCop() || guard, [['n', g.name + ' milne aaya hai. Chalo, jaldi!', 'तुमसे कोई मिलने आया है। चलो, जल्दी!']]); } if (g.t <= 0) { toVisit(); return; } }
+    if (S.chase) { const back = S.place === 'station' && P.pos.x > st.ox + 5.9 || S.place === 'cell' && S.loose && P.pos.x < OX - 6.5; backT = back ? backT + dt : 0; if (backT > 0.7) { backT = 0; calm(); S.loose = false; S.pick = 0; S.t += 15; ctx.toast('Cell mein wapas. Saza +15 second', 3); } ctx.showPrompt('POLICE PEECHE HAI!' + (S.loose ? ' Bhaago ya cell mein wapas jao' : '')); return; }
+    if (S.act) { play(dt); return; }
+    if (S.place === 'visit') { if (S.ph <= 0) { key(); return; } ctx.showPrompt('T = ' + (S.guest ? S.guest.name : '') + ' se baat karo · E = wapas cell · ' + Math.ceil(S.ph) + 's'); return; }
+    if (S.t <= 0) { free('time'); return; }
+    const g = nearCop(6.5), H = ctx.keys.KeyH, left2 = Math.ceil(S.t) + 's saza';
+    if (S.place === 'station') {
+      if (S.loose) { if (P.pos.x < st.ox + 5.1) { seeT += dt; if (seeT > 0.3) { seeT = 0; alarm('flee'); } } ctx.showPrompt('Tala khula hai. Bahar nikle to police pakregi!'); return; }
+      if (H) { S.pick += dt / 5; if (Math.random() < dt * 5) ctx.tone(1500 + Math.random() * 900, 0.03, 0.08, 'square'); if (S.pick > 0.4 && warned <= 0) { warned = 12; tell(nearCop(30), [['n', 'Oye! Tale se haath hatao, warna bari jail!', 'ओए! ताले से हाथ हटाओ, वरना बड़ी जेल!']]); } if (S.pick >= 1) { S.loose = true; seeT = 0; } }
+      ctx.showPrompt('E = zamanat $' + bailSum().toLocaleString('en-US') + ' · H = tala kholo ' + Math.round(S.pick * 100) + '% · U = phone · ' + Math.ceil(S.t) + 's mein azaad'); return;
+    }
+    const kind = S.place === 'yard' ? 'cutter' : 'taar'; if (toolAt && !S[kind]) { const [tx, tz] = toolAt[kind]; if (S.place !== 'cell' || S.loose) { tool.visible = true; tool.position.set(tx, 0.7 + Math.sin(performance.now() / 300) * 0.08, tz); tool.rotation.y += dt * 2; if (Math.hypot(P.pos.x - tx, P.pos.z - tz) < 1.5) { S[kind] = true; ctx.tone(900, 0.15, 0.2); ctx.toast(kind === 'taar' ? 'Lohe ki taar mil gayi! Cell mein H se tala khulega' : 'Plier mil gaya! Maidan ki kamzor deewar dhoondo (lakri ke dabbon ke paas)', 4.5); } } }
+    if (S.place === 'cell') {
+      if (S.loose) { nap += dt; const sleep = (nap % 14) < 7; if (dozer) dozer.nap = sleep; for (const p of live(crew)) if (!p.nap && p.pos.y < 2 && P.pos.x > OX - 5.6 && sees(p, 7)) { alarm('flee'); return; } const e = Math.hypot(P.pos.x - OX, P.pos.z - 12.4) < 2.4; ctx.showPrompt(e ? 'E = BHAAGO!' : 'Chupke se hare darwaze tak jao · darwaze wala guard ' + (sleep ? 'SO RAHA HAI Zzz' : 'JAAG RAHA HAI')); return; }
+      if (H) { if (!S.taar) { if (warned <= 0) { warned = 3; ctx.toast('Khali haath tala nahi khulta. Hall mein lohe ki taar dhoondo ya Chacha Karim se lo', 3.5); } } else if (g && sees(g, 6.5)) { if (warned <= 0) { warned = 3; S.pick = 0; S.t += 10; S.taar = Math.random() < 0.5; ctx.toast('Guard ne dekh liya! +10 second' + (S.taar ? '' : ', taar bhi gayi'), 2.5); ctx.bol && ctx.bol.jail('caught'); } } else { S.pick += dt / 6; if (Math.random() < dt * 5) ctx.tone(1500 + Math.random() * 900, 0.03, 0.08, 'square'); if (S.pick >= 1) { S.loose = true; nap = 0; ctx.toast('Tala khul gaya! Guards ki nazar se bacho', 3); return; } } }
+      ctx.showPrompt('CELL · ' + Math.ceil(S.ph) + 's mein hall · ' + left2 + ' · E = vakeel $' + bailSum().toLocaleString('en-US') + ' · U = phone' + (S.taar ? ' · H = tala ' + Math.round(S.pick * 100) + '%' : '')); return;
+    }
+    if (S.place === 'block') { if (S.ph <= 0) { goYard(); return; } const s = SPOT.block.find((q) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 2.1); ctx.showPrompt((s ? 'E = ' + s[3] : 'HALL · peele nishan par E') + ' · token ' + S.tok + ' · ' + Math.ceil(S.ph) + 's · ' + left2); return; }
+    if (S.place === 'yard') {
+      if (!inYard) { run(Math.min(P.pos.x, 308), Math.max(20, Math.min(122, P.pos.z))); return; } if (S.ph <= 0) { goCell('Kasrat ka waqt khatam. Wapas cell'); return; } if (P.y > 1.6) { alarm('flee'); return; }
+      const w = Math.hypot(P.pos.x - WK[0], P.pos.z - WK[1]) < 2.3; if (w) { if (!S.cutter) { ctx.showPrompt('Deewar yahan kamzor hai. Plier chahiye (maidan mein dhoondo ya Chacha Karim se lo)'); return; } if (H) { const o = live(prison.crew).find((p) => sees(p, 10)); if (o) { S.pick = 0; alarm('flee'); return; } S.pick += dt / 6; if (S.pick >= 1) { run(312, WK[1]); return; } } ctx.showPrompt('H daba kar deewar kaato ' + Math.round(S.pick * 100) + '% · guard dekhe to pakre jaoge'); return; }
+      const s = SPOT.yard.find((q) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 2.1); ctx.showPrompt((s ? 'E = ' + s[3] : 'MAIDAN · peele nishan par E') + ' · token ' + S.tok + ' · ' + Math.ceil(S.ph) + 's · ' + left2);
+    }
+  }
+  return { update, lock, arrest, key, bail, left, invite, shop, door: door2, revive, caught, alarm, goBlock, goYard, goCell, run, gate: { get open() { return gateOpen; } }, get vip() { return vip; }, jail, visit, station: st, state: S, crew, cops, vis, spots: SPOT, weak: WK, get on() { return S.on; }, get loose() { return S.loose; }, get guard() { return guard; } };
 } };
