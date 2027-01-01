@@ -3,18 +3,18 @@
 window.DSAT_ROADS = { install(ctx, kit) {
   'use strict';
   const { T, scene, camera } = ctx, { bx, tube, flat, at, flush, rr } = kit, PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const MX = -640, W = 20, UP = 9, SEAS = [[-1690, -4100], [-5000, -9100], [-10000, -14100], [-15000, -19100]], END = -19266, ZC = [-4550, -9550, -14550, -19550], NAMES = ['VERDANTIA', 'SANDSTONE', 'FROSTVALE', 'NEON BAY'];
+  const MX = -738, W = 20, UP = 9, SEAS = [[-1690, -4100], [-5000, -9100], [-10000, -14100], [-15000, -19100]], END = -19266, ZC = [-4550, -9550, -14550, -19550], NAMES = ['VERDANTIA', 'SANDSTONE', 'FROSTVALE', 'NEON BAY'];
   // deck height along each road (s = the coordinate it runs along); 0 = on the ground
   const over = (s, a, b, h, r) => h * Math.min(sm((s - a) / r), sm((b - s) / r)); // a < b
   const LINES = [
     { id: 'main', ax: 'z', c: MX, a: END, b: 84, w: W, H: (z) => { for (const [n, f] of SEAS) if (z < n + 130 && z > f - 130) return over(z, f - 130, n + 130, UP, 120); return 0; } },
-    { id: 'city', ax: 'x', c: 74, a: -630, b: -303, w: 14, H: (x) => over(x, -612, -492, 6, 44) },
+    { id: 'city', ax: 'x', c: 74, a: MX + 10, b: -303, w: 14, H: (x) => over(x, -690, -492, 6, 50) },
     { id: 'isle', ax: 'z', c: -148, a: 303, b: 626, w: 12, H: (z) => over(z, 316, 760, 5, 50) * (1 - sm((z - 588) / 36) * 0.67) },
-    ...ZC.map((zc, i) => ({ id: 'link' + i, ax: 'x', c: zc + 284, a: -630, b: -374, w: 14, H: () => 0 })),
+    ...ZC.map((zc, i) => ({ id: 'link' + i, ax: 'x', c: zc + 284, a: MX + 10, b: -374, w: 14, H: () => 0 })),
   ];
   const boat = () => { const P = ctx.P(); return P.car && P.car.cfg.boat || P.swim; };
   function height(x, z, y) { // null = no raised road here
-    if (x > -130 || x < -660) return null; for (const l of LINES) { const s = l.ax === 'z' ? z : x, o = (l.ax === 'z' ? x : z) - l.c; if (Math.abs(o) > l.w / 2 + 0.5 || s < l.a || s > l.b) continue; const h = l.H(s); if (h < 0.05) continue;
+    if (x > -130 || x < MX - 12) return null; for (const l of LINES) { const s = l.ax === 'z' ? z : x, o = (l.ax === 'z' ? x : z) - l.c; if (Math.abs(o) > l.w / 2 + 0.5 || s < l.a || s > l.b) continue; const h = l.H(s); if (h < 0.05) continue;
       const P = ctx.P(), q = P.car ? P.car.pos : P.pos; if (boat() && Math.hypot(q.x - x, q.z - z) < 30) return null; return h; } return null; // boats and swimmers pass under it
   }
 
@@ -70,6 +70,6 @@ window.DSAT_ROADS = { install(ctx, kit) {
     if (!P.car && !P.heli && !b) rail(P.pos, 0.5); for (const v of ctx.vehicles) if (!(v.cfg && v.cfg.boat)) rail(v.pos, 1.3, v.vel);
     const q = P.car ? P.car.pos : P.pos; if (Math.abs(q.x - MX) < 11 && !P.heli) { const i = SEAS.findIndex(([n, f]) => q.z < n && q.z > f), k = i < 0 ? '' : 'b' + i; if (k && k !== told) ctx.banner('HIGHWAY M1', (i ? NAMES[i - 1] : 'LOS AZULES') + ' ⇄ ' + NAMES[i], '#5fdc7a', 3); told = k; }
   }
-  const slope = (v) => { const x = v.pos.x, z = v.pos.z; if (x > -130 || x < -800) return 0; const s = Math.sin(v.heading) * 1.6, c = Math.cos(v.heading) * 1.6, a = ctx.raised(x + s, z + c), b = ctx.raised(x - s, z - c); return a == null && b == null ? 0 : Math.atan2((a || 0) - (b || 0), 3.2); };
+  const slope = (v) => { const x = v.pos.x, z = v.pos.z; if (x > -130 || x < -910) return 0; const s = Math.sin(v.heading) * 1.6, c = Math.cos(v.heading) * 1.6, a = ctx.raised(x + s, z + c), b = ctx.raised(x - s, z - c); return a == null && b == null ? 0 : Math.atan2((a || 0) - (b || 0), 3.2); };
   return { update, slope, height, near, LINES, cars, live, MX, END, SEAS, ZC, NAMES, start: [-330, 74], on: (x, z) => height(x, z) != null, get max() { return MAX; }, set max(v) { MAX = v; } };
 } };

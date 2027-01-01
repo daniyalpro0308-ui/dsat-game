@@ -18,10 +18,24 @@ The 26 realistic people come from the [Microsoft Rocketbox Avatar Library](https
 
 Built with [three.js](https://threejs.org) (MIT licence, see `lib/THREE-LICENSE.txt`). The 3D car model is credited on the start screen of the game.
 
-## Jail, police station and street talk
-- Get arrested and you wake up in a cell: `E` pays the bail, hold `H` to pick the lock while the guard is away, or wait 45 seconds. Cheat: `F`, then `JAIL`
-- The prison (door inside A block) and the police station can be entered
-- People speak Hindi on their own and the hero answers (`bol.js`, all lines original). It uses the voices of the browser: Microsoft Edge has the most natural Hindi ones. The speaker button in the talk panel (`T`) turns the voice off
+## Arrest, police station and prison
+- First arrest: the lockup at the police station. `E` pays the bail, 45 seconds set you free. Hold `H` to open the lock, but the officers shout and run after you when you step out
+- Caught while escaping, or arrested again after an escape: the State Prison (`jail.js`). The day goes cell, hall, exercise yard. Yellow marks are things to do: ludo, a trade with Chacha Karim, food, cleaning, weights, basketball, push-ups
+- Ways out of the prison: a piece of wire for the cell lock (then pass the guard at the door while he sleeps), or pliers for the weak wall in the yard during exercise time. Both are hidden or sold for tokens. Or wait, or pay the lawyer with `E`
+- Guards inside react to fights and escapes. 21 officers stand in the yard
+- The gate and the barrier are shut. They open only for an important visitor in a black car. Ask the guard at the gate (`E`) to visit somebody in the visiting room
+- Cheat: `F`, then `JAIL`
+
+## Talking and the phone
+- `T` talks to anybody. Type, use the microphone or press one of the ready lines (`baat.js`). People know directions (and set your GPS), sums, some facts, the city and the other characters, and they remember your name, what you like and what you said. It is a rule based engine without internet, not a real AI
+- Ask for a number and the person is saved in your phone. `U`, then a contact, starts a call you can talk in. "Mere paas aao" brings them to you, "mere saath chalo" makes them walk with you, and from prison "jail milne aao" brings a visitor
+- People also speak Hindi on their own (`bol.js`). Voices come from the browser
+
+## Homes and daily life
+Yarwish lives in the villa, Daniyal in a glass house on a hill next to highway M1, Jarvis in a trailer further north (`ghar.js`). The two you do not play sleep in their beds, and wake up at home when you switch to them. Amenda follows the clock: yoga, breakfast, shopping, garden, pool, cooking, TV, bed. Six neighbours have their own day too.
+
+## Highways
+Follow the road west from the city at the airport, or use the cheat `HIGHWAY`. M1 crosses four sea bridges to Verdantia, Sandstone, Frostvale and Neon Bay, with a link road into each (`roads.js`). Another bridge goes from the beach to Palm Island.
 
 ## Flights
 Buy a ticket at an airport desk and board at the blue marker. You sit in the cabin for a few seconds and arrive outside the other airport. Press `Space` in the cabin to watch the whole flight instead.
