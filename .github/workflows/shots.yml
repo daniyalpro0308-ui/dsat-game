@@ -8,7 +8,7 @@ jobs:
   shot:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { g: [women, men, cars, prison, town, crash, play, heli, coral, wheel, mouse, hybrid, locked, sunset, life, fire, ending, jail, jail2, baat, bol, drift, splash, plane, verd, taxi, train, sand, frost, neon] } }
+    strategy: { fail-fast: false, matrix: { g: [women, men, cars, prison, town, crash, play, heli, coral, wheel, mouse, hybrid, locked, sunset, life, fire, ending, jail, jail2, baat, road, ghar, bol, drift, splash, plane, verd, taxi, train, sand, frost, neon] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
