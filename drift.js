@@ -60,5 +60,5 @@ window.DSAT_DRIFT = { install(ctx) {
     } else { if (S.pts && (S.idle += dt) > 1) finish(false); }
     if (S.show > 0) S.show -= dt; el.style.opacity = S.pts > 60 || S.show > 0 ? 1 : 0;
   }
-  return { step, update, state: S, end, get best() { return best; }, get marks() { return used; } };
+  return { mesh: marks, step, update, state: S, end, get best() { return best; }, get marks() { return used; } };
 } };
