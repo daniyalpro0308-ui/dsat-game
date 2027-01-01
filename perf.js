@@ -2,9 +2,10 @@
    that are behind you or switched off do not get their joints worked out. The time saved pays for shadows and depth. */
 window.DSAT_PERF = { install(ctx) {
   'use strict';
-  const { T, scene, camera } = ctx, F = T.Frustum.prototype, hit = F.intersectsObject, S = new T.Sphere(), view = new T.Frustum(), M = new T.Matrix4(), st = { k: 0.009, js: 0, frame: 0, skipped: 0, tiny: 0 }; let cx = 0, cy = 0, cz = 0, n = 0;
+  const { T, scene, camera } = ctx, F = T.Frustum.prototype, hit = F.intersectsObject, S = new T.Sphere(), view = new T.Frustum(), M = new T.Matrix4(), st = { k: 0.009, js: 0, frame: 0, skipped: 0, tiny: 0 }; let cx = 0, cy = 0, cz = 0, n = 0, world = false;
+  scene.onBeforeRender = () => { world = true; }; scene.onAfterRender = () => { world = false; }; // only the game world, not the helper pictures of the glow effect
   F.intersectsObject = function (o) {
-    if (st.k && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const x = S.center.x - cx, y = S.center.y - cy, z = S.center.z - cz, r = S.radius; if (r * r < (x * x + y * y + z * z) * st.k * st.k) { st.tiny++; return false; } }
+    if (world && st.k && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const x = S.center.x - cx, y = S.center.y - cy, z = S.center.z - cz, r = S.radius; if (r * r < (x * x + y * y + z * z) * st.k * st.k) { st.tiny++; return false; } }
     return hit.call(this, o);
   };
   function before() { // just before drawing
