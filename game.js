@@ -3353,7 +3353,7 @@ function loop(now) {
   sky.position.copy(camera.position);
   autoTune(now); // before drawing: changing the size clears the screen, which used to flash black
   if (frames % shadowStep === 0) renderer.shadowMap.needsUpdate = true;
-  if (fourd) { fourd.update(dt); fourd.before(); } if (perf) perf.before(); if (khirki && started && khirki.render()) scene.matrixWorldAutoUpdate = false; if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } scene.matrixWorldAutoUpdate = true; if (fourd) fourd.after(); if (curHouse && curHouse.inMarker) { const m = curHouse.inMarker.position; curHouse.inMarker.visible = (m.x - camera.position.x) ** 2 + (m.z - camera.position.z) ** 2 > 9; } if (perf) perf.state.js += (performance.now() - js0 - perf.state.js) * 0.1; frames++;
+  if (fourd) { fourd.update(dt); fourd.before(); } if (perf) perf.before(); if (khirki && started && khirki.render()) scene.matrixWorldAutoUpdate = false; if (fxActive()) composer.render(dt); else { REFL.reflOn.value = 0; renderer.render(scene, camera); } scene.matrixWorldAutoUpdate = true; if (fourd) fourd.after(); for (const h of HOUSES) for (const m of [h.inMarker, h.marker]) if (m) { const near = (m.position.x - camera.position.x) ** 2 + (m.position.z - camera.position.z) ** 2 < 9; if (near !== !!m.userData.close) { m.userData.close = near; for (const c of m.children) c.visible = !near; } } // you never look out from inside the light if (perf) perf.state.js += (performance.now() - js0 - perf.state.js) * 0.1; frames++;
 }
 
 /* ================= talk to people (Urdu voice chat) ================= */
@@ -6519,7 +6519,7 @@ function updateZones() {
   if (!started) return; if (!ZONES.built) buildZones();
   const inRoom = curHouse && !curHouse.isPlane ? curHouse : null;
   const ref = P.car ? P.car.pos : P.pos;
-  const zn = inRoom ? 'room' : ZONE_OF(ref.x, ref.z);
+  const win = inRoom && khirki && khirki.focus, zn = win ? ZONE_OF(win.x, win.z) : inRoom ? 'room' : ZONE_OF(ref.x, ref.z); // the city stays awake behind a window
   if (zn !== ZONES.cur) { ZONES.cur = zn; for (const [k, list] of ZONES.lists) { const on = k === zn; for (const o of list) o.visible = on; } }
   const room = inRoom ? inRoom.ox : null;
   if (room !== ZONES.room) { ZONES.room = room; for (const it of ZONES.interiors) it.o.visible = room != null && Math.abs(it.x - room) < 32; }
@@ -6832,7 +6832,7 @@ try {
 loadAll();
 try {
   if (window.DSAT_GFX) {
-    const gctx = { T, scene, camera, renderer, sky, skyMat, sun, headSpot, volFogMat, gradeMat, REFL, bloom, WX, STYLES, blockers, lampSpots, groundY, rebuildEnv, tfbm, wetRoughTex,
+    const gctx = { window: () => khirki && khirki.focus, T, scene, camera, renderer, sky, skyMat, sun, headSpot, volFogMat, gradeMat, REFL, bloom, WX, STYLES, blockers, lampSpots, groundY, rebuildEnv, tfbm, wetRoughTex,
       night: () => night, curHouse: () => (khirki && khirki.out ? null : curHouse), lowGfx: () => lowGfx, quality: () => (lowGfx ? 0 : !fxActive() ? 35 : FX.level > 1 ? 260 : 110), onClose: (err) => { last = performance.now(); for (const k in keys) keys[k] = false; fireHeld = aimHeld = false; if (err) toast(err, 4); uiClosed(); },
       mats: { asphalt: asphalt.material, walk: walkMat, sand: sand.material, buildings: buildingMats, palmLeaf: palmParts.leaf, grass: [groundMesh.material], wood: [], concrete: [] } };
     const seen = new Set([groundMesh.material]);
@@ -6900,7 +6900,7 @@ try {
 if (window.DSAT_KHIRKI) try { // real views through the windows
   const K = khirki = window.DSAT_KHIRKI.install({ T, scene, camera, renderer, sun, sky, REFL, WX, rain: rainLines, perf: () => perf, P: () => P, curHouse: () => curHouse });
   if (homes) homes.windows(K); const UP = { loft: 38, apartment: 5.6, villa: 6.2 };
-  for (const [h, win, bars] of WINS) { if (K.rooms[h.id]) { win.visible = false; if (bars) for (const b of bars) if (b) b.visible = false; continue; } const f = h.outFace, d = h.id === 'villa' ? 3.6 : 0.7; if (h.id === 'terminal') K.add(h.id, [win], [h.out[0] - 27, 5, h.out[1]], -Math.PI / 2); else K.add(h.id, [win], [h.out[0] + Math.sin(f) * d, UP[h.id] || 2.6, h.out[1] + Math.cos(f) * d], f); }
+  for (const [h, win, bars] of WINS) { if (h.id === 'police' && jail) continue; if (K.rooms[h.id]) { win.visible = false; if (bars) for (const b of bars) if (b) b.visible = false; continue; } const f = h.outFace, d = h.id === 'villa' ? 3.6 : 0.7; if (h.id === 'terminal') K.add(h.id, [win], [h.out[0] - 27, 5, h.out[1]], -Math.PI / 2); else K.add(h.id, [win], [h.out[0] + Math.sin(f) * d, UP[h.id] || 2.6, h.out[1] + Math.cos(f) * d], f); }
 } catch (e) { console.warn('windows off', e); khirki = null; }
 try {
   const PL = { hospital: () => [blockMin(1) + 30, blockMin(1) - 4], police: () => [blockMin(6) + 30, blockMin(2) - 4], show: () => [SHOPS[0].x, SHOPS[0].z], repair: () => [SHOPS[1].x, SHOPS[1].z], mod: () => [SHOPS[2].x, SHOPS[2].z], airport: () => [-455, AIRPORTS.city.desk.z], station: () => [-421, AIRPORTS.city.desk.z - 14], prison: () => [297, 66], villa: () => [blockMin(0) + 30, blockMin(7) - 4], beach: () => [PIER.x, SHORE - 26], daniyal: () => homes && homes.at('daniyal'), jarvis: () => homes && homes.at('jarvis'), highway: () => roads && roads.start };
