@@ -277,7 +277,7 @@ body.pad-on .speedo .boost{align-items:center}
   -webkit-mask:radial-gradient(circle at 50% 50%,transparent 32%,#000 75%);mask:radial-gradient(circle at 50% 50%,transparent 32%,#000 75%)}
 
 /* phone */
-#phone{position:absolute;right:24px;bottom:24px;width:min(320px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 48px));display:flex;flex-direction:column;border-radius:26px;background:#0b0f15;border:3px solid #2a313b;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:33;overflow:hidden;color:#fff}
+#phone{pointer-events:auto;position:absolute;right:24px;bottom:24px;width:min(320px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 48px));display:flex;flex-direction:column;border-radius:26px;background:#0b0f15;border:3px solid #2a313b;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:33;overflow:hidden;color:#fff}
 #phone .ph-top{display:flex;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(135deg,#1d2530,#11161d)}
 #phone .ph-top b{font:700 16px Oswald;letter-spacing:.1em;flex:1}
 #phone .ph-top span{color:#5fdc7a;font:700 14px Oswald}
@@ -348,3 +348,8 @@ body.is-touch #vitals{left:180px;top:10px;transform:scale(.75);transform-origin:
 .ww-items i{font-style:normal;font-size:22px}
 @media (max-height:640px){#weaponWheel{transform:translateY(18px) scale(.72)}}
 @media (max-width:760px){#weaponWheel{transform:scale(.56)}}
+
+.talk-quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#talkClose{width:auto;min-width:34px;padding:0 10px;white-space:nowrap}
+.talk-quick button{flex:none;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,181,71,.45);background:rgba(255,181,71,.12);color:#ffe2b0;font:600 12px Inter,sans-serif;cursor:pointer}
+.ph-contacts{flex-wrap:wrap}

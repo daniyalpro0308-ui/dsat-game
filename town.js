@@ -314,6 +314,6 @@ window.DSAT_TOWN = { install(ctx) {
     for (let i = 0; i < PN; i++) { const o = i * 3; if (pp[o + 1] < 0 || Math.abs(pp[o] - _c.x) > 24 || Math.abs(pp[o + 2] - _c.z) > 24) { pp[o] = _c.x + (Math.random() - 0.5) * 44; pp[o + 1] = Math.random() * 9; pp[o + 2] = _c.z + (Math.random() - 0.5) * 44; } pp[o] += (0.5 + Math.sin(t + ps[i]) * 0.5) * dt; pp[o + 1] -= (0.55 + ps[i] * 0.06) * dt; pp[o + 2] += Math.cos(t * 0.8 + ps[i]) * 0.5 * dt; }
     petals.visible = _c.x > 430; pg.attributes.position.needsUpdate = true;
   }
-  const kit = { bx, tube, ball, flat, sgn, at, flush, poly, leaves, solid, rnd, rr };
+  const kit = { mat: (k, m, s) => { MT[k] = m; SIZE[k] = s; }, bx, tube, ball, flat, sgn, at, flush, poly, leaves, solid, rnd, rr };
   return { kit, update, inside, height, group, cafe, stats, state: S, spawn: [SX - 1.5, 296] };
 } };

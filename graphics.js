@@ -153,7 +153,7 @@ window.DSAT_GFX = { install(ctx) {
   // building details are only drawn close to the camera; the radius shrinks when the auto-tuner reports a slow PC
   function cullDetails() {
     if (!detailMeshes) { detailMeshes = []; scene.traverse((o) => { if (o.isMesh && mine.has(o.material)) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); detailMeshes.push({ o, s: o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld) }); } }); }
-    camera.getWorldPosition(_p); const R = ctx.quality(); for (const { o, s } of detailMeshes) o.visible = _p.distanceTo(s.center) - s.radius < R;
+    camera.getWorldPosition(_p); const w = ctx.window && ctx.window(); if (w) _p.copy(w); const R = ctx.quality(); for (const { o, s } of detailMeshes) o.visible = _p.distanceTo(s.center) - s.radius < R;
   }
   function buildDetails() {
     if (built) return; built = true;
